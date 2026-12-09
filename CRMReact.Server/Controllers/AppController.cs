@@ -9,7 +9,7 @@ using System.Linq.Expressions;
 
 namespace CRMReact.Server.Controllers
 {
-    [Route("[controller]")]
+    [Route("api/[controller]")]
     [ApiController]
     public abstract class AppController<TEntity, TDTO> : ControllerBase
         where TEntity : IEntity

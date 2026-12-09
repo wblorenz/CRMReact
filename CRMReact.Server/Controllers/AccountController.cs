@@ -9,7 +9,7 @@ using System.Linq.Expressions;
 
 namespace CRMReact.Server.Controllers
 {
-    [Route("[controller]")]
+    [Route("api/[controller]")]
     [ApiController]
     public class AccountController : AppController<Account, AccountDTO>
     {

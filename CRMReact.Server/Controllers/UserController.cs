@@ -14,7 +14,7 @@ using System.Security.Claims;
 
 namespace CRMReact.Server.Controllers
 {
-    [Route("[controller]")]
+    [Route("api/[controller]")]
     [ApiController]
     public class UserController(IUnitOfWork unitOfWork, IMapper mapper, IPasswordHasher<User> passwordHasher) : AppController<User, UserDTO>(unitOfWork, unitOfWork.Users, mapper)
     {

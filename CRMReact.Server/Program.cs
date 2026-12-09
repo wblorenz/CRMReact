@@ -6,6 +6,7 @@ using CRMReact.Server.Handlers;
 using CRMReact.Server.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -27,9 +28,23 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserProvider, HttpCurrentUserProvider>();
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Data Source=database/database.db";
+
+// Ensure directory exists for file-based SQLite databases (important for clean production deploys)
+var sqliteBuilder = new SqliteConnectionStringBuilder(connectionString);
+if (!string.IsNullOrWhiteSpace(sqliteBuilder.DataSource) && sqliteBuilder.DataSource != ":memory:")
+{
+    var dbDir = Path.GetDirectoryName(Path.GetFullPath(sqliteBuilder.DataSource));
+    if (!string.IsNullOrEmpty(dbDir))
+    {
+        Directory.CreateDirectory(dbDir);
+    }
+}
+
 builder.Services.AddDbContext<CRMContext>(x =>
 {
-    x.UseSqlite("Data Source=database/database.db");
+    x.UseSqlite(connectionString);
 });
 builder.Services.AddAutoMapper(x => x.AddMaps([typeof(IDTO).Assembly]));
 builder.Services.AddExceptionHandler<DomainValidationExceptionHandler>();
@@ -38,8 +53,8 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        options.LoginPath = "/User/Login";
-        options.LogoutPath = "/User/Logout";
+        options.LoginPath = "/api/User/Login";
+        options.LogoutPath = "/api/User/Logoff";
         options.ExpireTimeSpan = TimeSpan.FromHours(24);
         options.Events.OnRedirectToLogin = context =>
         {
@@ -60,25 +75,27 @@ app.UseDefaultFiles();
 app.UseRouting();
 app.UseStaticFiles();
 
+var autoMigrate = builder.Configuration.GetValue<bool>("Database:AutoMigrate", true);
+if (autoMigrate)
+{
+    using var scope = app.Services.CreateScope();
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<CRMContext>();
+        context.Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while migrating the database.");
+        throw;
+    }
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    using (var scope = app.Services.CreateScope())
-    {
-        var services = scope.ServiceProvider;
-        try
-        {
-            var context = services.GetRequiredService<CRMContext>();
-            context.Database.Migrate();
-            Console.WriteLine("Migrations applied successfully.");
-        }
-        catch (Exception ex)
-        {
-            var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "An error occurred while migrating the database.");
-            throw;
-        }
-    }
     app.UseSwagger();
     app.UseSwaggerUI();
 }

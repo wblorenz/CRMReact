@@ -6,7 +6,7 @@ using System.Security.Claims;
 
 namespace CRMReact.Server.Controllers
 {
-    [Route("[controller]")]
+    [Route("api/[controller]")]
     [ApiController]
     [Authorize]
     public class DashboardController : ControllerBase

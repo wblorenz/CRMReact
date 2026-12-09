@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CRMReact.Server.Controllers
 {
-    [Route("[controller]")]
+    [Route("api/[controller]")]
     [ApiController]
     [Authorize]
     public class SearchController : ControllerBase

@@ -10,6 +10,8 @@ using System.Security.Claims;
 
 namespace CRMReact.Server.Controllers
 {
+    [Route("api/[controller]")]
+    [ApiController]
     public class TicketController : AppController<Ticket, TicketDTO>
     {
         public TicketController(IUnitOfWork unitOfWork, IMapper mapper) : base(unitOfWork, unitOfWork.Tickets, mapper)
