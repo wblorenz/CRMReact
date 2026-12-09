@@ -16,7 +16,7 @@ This document outlines the specialized AI agent roles that can collaborate to de
     *   Applying visual styling, transitions, and modern HSL color palettes.
     *   Managing frontend state (Vite, Context API) and mock service integrations.
 
-## 🖥️ 3. Backend Developer Agent (.NET 9 specialist)
+## 🖥️ 3. Backend Developer Agent (.NET 11 specialist)
 *   **Role**: Owns the [CRMReact.Server](file:///E:/Fontes/CRMReact/CRMReact.Server) and shared libraries ([CRMReact.Domain](file:///E:/Fontes/CRMReact/CRMReact.Domain), [CRMReact.Data](file:///E:/Fontes/CRMReact/CRMReact.Data), [CRMReact.DTOs](file:///E:/Fontes/CRMReact/CRMReact.DTOs)).
 *   **Key Responsibilities**:
     *   Designing database schemas (SQLite) and EF Core migrations.

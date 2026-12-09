@@ -1,10 +1,11 @@
 .tabsBar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.35rem;
     border-bottom: 1px solid var(--border-subtle);
     margin-bottom: 1.25rem;
-    overflow-x: auto;
+    overflow: visible;
     padding-bottom: 0;
 }
 

@@ -1,5 +1,5 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-builder.AddProject<Projects.CRMReact_Server>("crmreact-server");
+builder.AddDotnetProject("crmreact-server", "../CRMReact.Server");
 
 builder.Build().Run();

@@ -1,6 +1,6 @@
 ---
 name: dotnet-commands
-description: Guide for running, building, testing, and applying migrations to the .NET 9 backend.
+description: Guide for running, building, testing, and applying migrations to the .NET 11 backend.
 ---
 
 # .NET Developer & Command Guide
