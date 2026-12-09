@@ -1,15 +1,11 @@
-﻿using CRMReact.Domain.Accounts.Entities;
-using CRMReact.Domain.Base.Interfaces;
+﻿using CRMReact.Domain.Base.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace CRMReact.Domain.Users.Entities
 {
-    public class User: IEntity, IValidatableObject
+    public class User : IEntity, IValidatableObject
     {
         public Guid Id { get; set; }
         [StringLength(150)]
@@ -19,6 +15,15 @@ namespace CRMReact.Domain.Users.Entities
         public string? Email { get; set; }
         [StringLength(300)]
         public string? Password { get; set; }
+        [StringLength(30)]
+        public string Role { get; set; } = "User";
+        public bool IsActive { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        [StringLength(150)]
+        public string? CreatedBy { get; set; }
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (string.IsNullOrEmpty(Name))

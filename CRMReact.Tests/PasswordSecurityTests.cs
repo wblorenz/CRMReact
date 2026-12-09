@@ -1,7 +1,9 @@
 using AutoMapper;
 using CRMReact.Domain.Accounts.Repositories;
+using CRMReact.Domain.Activities.Repositories;
 using CRMReact.Domain.Base.Interfaces;
 using CRMReact.Domain.Contacts.Repositories;
+using CRMReact.Domain.Deals.Repositories;
 using CRMReact.Domain.Tickets.Repositories;
 using CRMReact.Domain.Users.Entities;
 using CRMReact.Domain.Users.Repositories;
@@ -279,6 +281,9 @@ namespace CRMReact.Tests
             public IAccountRepository Accounts => throw new NotImplementedException();
             public IContactRepository Contacts => throw new NotImplementedException();
             public ITicketRepository Tickets => throw new NotImplementedException();
+            public ITicketCommentRepository TicketComments => throw new NotImplementedException();
+            public IDealRepository Deals => throw new NotImplementedException();
+            public IActivityRepository Activities => throw new NotImplementedException();
             public IUserRepository Users { get; }
 
             public FakeUnitOfWork(IUserRepository users)

@@ -432,3 +432,253 @@ button.action-btn-danger:hover {
     padding: 3rem 1rem;
     color: var(--text-muted);
 }
+
+/* Status & Priority Badges */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: var(--radius-full);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.badge-primary {
+    background-color: var(--primary-subtle);
+    color: var(--primary);
+    border-color: var(--primary-subtle-border);
+}
+
+.badge-success {
+    background-color: var(--success-subtle);
+    color: var(--success-text);
+    border-color: hsla(158, 64%, 40%, 0.25);
+}
+
+.badge-warning {
+    background-color: var(--warning-subtle);
+    color: var(--warning-text);
+    border-color: hsla(38, 92%, 50%, 0.28);
+}
+
+.badge-danger {
+    background-color: var(--danger-subtle);
+    color: var(--danger-text);
+    border-color: hsla(350, 75%, 55%, 0.28);
+}
+
+.badge-neutral {
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    border-color: var(--border-subtle);
+}
+
+/* Filter Pills & Toolbars */
+.filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+}
+
+.filter-pill {
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-full);
+    font-size: 0.78rem;
+    font-weight: 600;
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    box-shadow: none;
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+
+.filter-pill:hover {
+    background-color: var(--bg-surface-hover);
+    color: var(--text-primary);
+    transform: none;
+    box-shadow: none;
+}
+
+.filter-pill.active {
+    background-color: var(--primary-subtle);
+    color: var(--primary);
+    border-color: var(--primary-subtle-border);
+}
+
+/* Danger solid button */
+.btn-danger,
+button.btn-danger {
+    background-color: var(--danger);
+    color: #ffffff;
+    border: 1px solid transparent;
+}
+
+.btn-danger:hover:not(:disabled),
+button.btn-danger:hover:not(:disabled) {
+    background-color: var(--danger-hover);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-1px);
+}
+
+/* Sortable Table Headers */
+table.table th.sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: var(--transition-fast);
+}
+
+table.table th.sortable:hover {
+    color: var(--primary);
+}
+
+.sort-indicator {
+    margin-left: 0.3rem;
+    font-size: 0.7rem;
+    opacity: 0.8;
+}
+
+/* Wide Form & 360 Detail Layout */
+.form-card-wide {
+    max-width: 960px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    box-shadow: var(--shadow-xs);
+    margin-top: 0.5rem;
+}
+
+.form-card-wide .form-container {
+    max-width: none;
+}
+
+.audit-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 1.25rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+/* Header Search Trigger & Clickable Profile */
+.crm-search-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem 0.85rem;
+    min-width: 240px;
+    justify-content: space-between;
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    font-size: 0.825rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+
+.crm-search-trigger:hover {
+    background-color: var(--bg-surface-hover);
+    border-color: var(--border-default);
+    color: var(--text-primary);
+    transform: none;
+    box-shadow: none;
+}
+
+.crm-search-kbd {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.15rem 0.4rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+}
+
+.user-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.3rem 0.75rem 0.3rem 0.35rem;
+    background-color: var(--bg-surface-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-full);
+    color: var(--text-primary);
+    box-shadow: none;
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+
+.user-profile-btn:hover {
+    background-color: var(--bg-surface-hover);
+    border-color: var(--border-default);
+    transform: none;
+    box-shadow: none;
+}
+
+.header-actions-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.inline-select {
+    width: auto !important;
+    min-width: 140px;
+    padding: 0.45rem 0.75rem !important;
+}
+
+/* Monetary Currency Input */
+.currency-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.currency-prefix {
+    position: absolute;
+    left: 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    pointer-events: none;
+    user-select: none;
+}
+
+input.currency-input {
+    padding-left: 1.9rem !important;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    text-align: right;
+}
+
+@media (max-width: 768px) {
+    .crm-app-shell {
+        padding: 0.75rem;
+    }
+    .crm-search-trigger {
+        min-width: auto;
+    }
+    .form-container {
+        grid-template-columns: 1fr;
+    }
+    .form-field.full-width,
+    .form-actions,
+    .error-message {
+        grid-column: span 1;
+    }
+}

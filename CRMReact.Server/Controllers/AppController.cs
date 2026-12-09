@@ -1,6 +1,5 @@
 using AutoMapper;
 using CRMReact.Domain.Base.Interfaces;
-using CRMReact.Domain.Contacts.Entities;
 using CRMReact.DTOs;
 using CRMReact.DTOs.Interfaces;
 using CRMReact.Server.DTOs;
@@ -19,27 +18,48 @@ namespace CRMReact.Server.Controllers
         protected IUnitOfWork UnitOfWork;
         protected IRepository<TEntity> Repository;
         protected IMapper Mapper;
+
         public AppController(IUnitOfWork unitOfWork, IRepository<TEntity> repository, IMapper mapper)
         {
             this.UnitOfWork = unitOfWork;
             this.Repository = repository;
             this.Mapper = mapper;
         }
+
         protected abstract Expression<Func<TEntity, TDTO>> SelectExpression { get; }
         protected abstract Expression<Func<TEntity, bool>> FindByExpression(string? filter);
+
+        protected virtual IQueryable<TEntity> ApplyAdditionalFilters(IQueryable<TEntity> query)
+        {
+            return query;
+        }
+
+        protected virtual IQueryable<TEntity> ApplySorting(IQueryable<TEntity> query, string? sortBy, string? sortDir)
+        {
+            bool desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+            return desc
+                ? query.OrderByDescending(x => x.CreatedAt)
+                : query.OrderBy(x => x.CreatedAt);
+        }
+
         [HttpGet]
         [Authorize]
-        public ReturnFromGetAllEntities<TDTO> GetAllEntities(string? filter, int? from, int? to)
+        public ReturnFromGetAllEntities<TDTO> GetAllEntities(string? filter, int? from, int? to, string? sortBy = null, string? sortDir = null)
         {
+            var filteredQuery = ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter)));
+            var sortedQuery = ApplySorting(filteredQuery, sortBy, sortDir);
+
+            int skip = Math.Max(0, from.GetValueOrDefault(0));
+            int take = to.HasValue ? Math.Max(0, to.Value - skip) : int.MaxValue;
+
             var ret = new ReturnFromGetAllEntities<TDTO>
             {
-                Count = Repository.FindByExpression(FindByExpression(filter)).Count(),
-                Entities = Repository.FindByExpression(FindByExpression(filter)).Skip(from.GetValueOrDefault(0)).Take(to.GetValueOrDefault(int.MaxValue)).Select(SelectExpression)
+                Count = filteredQuery.Count(),
+                Entities = sortedQuery.Skip(skip).Take(take).Select(SelectExpression).ToList()
             };
             return ret;
         }
 
-        
         [HttpPut]
         [Authorize]
         public virtual async Task<ActionResult> Edit([FromBody] TDTO dto)
@@ -58,17 +78,20 @@ namespace CRMReact.Server.Controllers
                 x.Items[DTOConfiguration.ContextKey] = this.UnitOfWork;
             });
             await this.UnitOfWork.Commit();
-            return Ok(dto);
+            var updatedDto = Repository.FindByExpression(x => x.Id == localGuid).Select(SelectExpression).FirstOrDefault();
+            return Ok(updatedDto ?? Mapper.Map<TDTO>(acc));
         }
+
         [HttpDelete("{id?}")]
         [Authorize]
-        public async Task<ActionResult> Delete(Guid? id)
+        public virtual async Task<ActionResult> Delete(Guid? id)
         {
             var acc = Repository.FindByExpression(x => x.Id == id).FirstOrDefault();
             if (acc == null)
             {
                 return NotFound();
             }
+            var dto = Mapper.Map<TDTO>(acc);
             Repository.Delete(acc);
             try
             {
@@ -78,11 +101,12 @@ namespace CRMReact.Server.Controllers
             {
                 return Problem("Unable to Delete " + e.Message, e.ToString());
             }
-            return Ok(acc);
+            return Ok(dto);
         }
-        [HttpGet("{id?}")]
+
+        [HttpGet("{id:guid}")]
         [Authorize]
-        public ActionResult Get(Guid? id)
+        public virtual ActionResult Get(Guid id)
         {
             var acc = Repository.FindByExpression(x => x.Id == id).Select(SelectExpression).FirstOrDefault();
             if (acc == null)
@@ -91,6 +115,7 @@ namespace CRMReact.Server.Controllers
             }
             return Ok(acc);
         }
+
         [HttpPost]
         [Authorize]
         public virtual async Task<ActionResult> Insert([FromBody] TDTO dto)
@@ -101,7 +126,8 @@ namespace CRMReact.Server.Controllers
             });
             Repository.Add(acc);
             await this.UnitOfWork.Commit();
-            return Ok(acc);
+            var createdDto = Repository.FindByExpression(x => x.Id == acc.Id).Select(SelectExpression).FirstOrDefault();
+            return Ok(createdDto ?? Mapper.Map<TDTO>(acc));
         }
     }
 }

@@ -85,3 +85,11 @@
     color: var(--primary);
     border-color: var(--primary-subtle-border);
 }
+
+.clickable {
+    cursor: pointer;
+}
+
+.clickable:hover {
+    border-color: var(--primary);
+}

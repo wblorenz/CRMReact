@@ -1,0 +1,64 @@
+.tabsBar {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 1.25rem;
+    overflow-x: auto;
+    padding-bottom: 0;
+}
+
+.tabBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    background: transparent;
+    color: var(--text-secondary);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    box-shadow: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition-fast);
+    margin-bottom: -1px;
+}
+
+.tabBtn:hover {
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-primary);
+    transform: none;
+    box-shadow: none;
+}
+
+.tabBtn.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    background-color: transparent;
+}
+
+.tabIcon {
+    display: inline-flex;
+    align-items: center;
+}
+
+.tabCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: var(--radius-full);
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+}
+
+.tabBtn.active .tabCount {
+    background-color: var(--primary-subtle);
+    color: var(--primary);
+}

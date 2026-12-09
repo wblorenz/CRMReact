@@ -5,8 +5,15 @@ import { AccountsList } from '../pages/accounts/views/AccountsList.tsx';
 import { AccountEdit } from '../pages/accounts/views/AccountEdit.tsx';
 import { ContactsList } from '../pages/contacts/views/ContactsList.tsx';
 import { ContactEdit } from '../pages/contacts/views/ContactEdit.tsx';
+import { DealsList } from '../pages/deals/views/DealsList.tsx';
+import { DealEdit } from '../pages/deals/views/DealEdit.tsx';
 import { TicketsList } from '../pages/tickets/views/TicketsList.tsx';
 import { TicketEdit } from '../pages/tickets/views/TicketEdit.tsx';
+import { ActivitiesList } from '../pages/activities/views/ActivitiesList.tsx';
+import { ActivityEdit } from '../pages/activities/views/ActivityEdit.tsx';
+import { UsersList } from '../pages/users/views/UsersList.tsx';
+import { UserEdit } from '../pages/users/views/UserEdit.tsx';
+import { ProfileView } from '../pages/users/views/ProfileView.tsx';
 import { APP_ROUTES } from './paths.ts';
 
 export const AppRoutes: React.FC = () => {
@@ -24,9 +31,22 @@ export const AppRoutes: React.FC = () => {
             <Route path={APP_ROUTES.CONTACTS} element={<ContactsList showEditing={true} />} />
             <Route path={APP_ROUTES.CONTACT_EDIT} element={<ContactEdit />} />
 
+            {/* Deals */}
+            <Route path={APP_ROUTES.DEALS} element={<DealsList />} />
+            <Route path={APP_ROUTES.DEAL_EDIT} element={<DealEdit />} />
+
             {/* Tickets */}
             <Route path={APP_ROUTES.TICKETS} element={<TicketsList showEditing={true} />} />
             <Route path={APP_ROUTES.TICKET_EDIT} element={<TicketEdit />} />
+
+            {/* Activities */}
+            <Route path={APP_ROUTES.ACTIVITIES} element={<ActivitiesList />} />
+            <Route path={APP_ROUTES.ACTIVITY_EDIT} element={<ActivityEdit />} />
+
+            {/* Users & Profile */}
+            <Route path={APP_ROUTES.USERS} element={<UsersList />} />
+            <Route path={APP_ROUTES.USER_EDIT} element={<UserEdit />} />
+            <Route path={APP_ROUTES.PROFILE} element={<ProfileView />} />
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to={APP_ROUTES.DASHBOARD} replace />} />

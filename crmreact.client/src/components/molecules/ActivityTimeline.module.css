@@ -1,0 +1,160 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.composer {
+    background: var(--bg-surface-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.typePills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.typePill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius-full);
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    box-shadow: none;
+}
+
+.typePill:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+    transform: none;
+}
+
+.typePillActive {
+    background: var(--primary-subtle) !important;
+    color: var(--primary) !important;
+    border-color: var(--primary-subtle-border) !important;
+}
+
+.composerRow {
+    display: grid;
+    grid-template-columns: 1fr 170px;
+    gap: 0.65rem;
+}
+
+.dueDateInput {
+    min-width: 150px;
+}
+
+.composerFooter {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.timelineItem {
+    display: flex;
+    gap: 0.85rem;
+    padding: 0.9rem 1rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    transition: var(--transition-fast);
+}
+
+.timelineItem:hover {
+    border-color: var(--border-default);
+}
+
+.completed .subject {
+    text-decoration: line-through;
+    color: var(--text-muted);
+}
+
+.iconCol {
+    display: flex;
+    align-items: flex-start;
+    padding-top: 0.1rem;
+}
+
+.typeIcon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--bg-surface-subtle);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+}
+
+.bodyCol {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.itemHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.itemTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.checkWrap {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.checkWrap input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--primary);
+}
+
+.subject {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+}
+
+.meta {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}

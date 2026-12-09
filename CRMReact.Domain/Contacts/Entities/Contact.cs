@@ -3,13 +3,10 @@ using CRMReact.Domain.Base.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace CRMReact.Domain.Contacts.Entities
 {
-    public class Contact: IEntity, IValidatableObject
+    public class Contact : IEntity, IValidatableObject
     {
         public Guid Id { get; set; }
         [StringLength(150)]
@@ -19,8 +16,21 @@ namespace CRMReact.Domain.Contacts.Entities
         public string? Email { get; set; }
         [StringLength(30)]
         public string? Telephone { get; set; }
+        [StringLength(100)]
+        public string? JobTitle { get; set; }
+        [StringLength(60)]
+        public string? Role { get; set; }
+        [StringLength(300)]
+        public string? Tags { get; set; }
+        [StringLength(2000)]
+        public string? Notes { get; set; }
         public Account? Account { get; set; }
         public Guid? AccountId { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        [StringLength(150)]
+        public string? CreatedBy { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

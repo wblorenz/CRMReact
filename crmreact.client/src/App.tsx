@@ -1,11 +1,14 @@
-import { useState, useReducer, useEffect } from 'react';
+import { useState, useReducer, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import './App.css';
 import { Menu } from './components/molecules/Menu.tsx';
 import { AppRoutes } from './routes/index.ts';
-import { Login, LoginModel } from './pages/login/Login.tsx';
-import { Popup, PopupModel } from './components/molecules/Popup.tsx';
+import { Login } from './pages/login/Login.tsx';
+import { Popup, PopupModel, PopupContext, PopupContextMethodParams } from './components/molecules/Popup.tsx';
 import { QuickMessage, QuickMessageContext } from './components/molecules/QuickMessage.tsx';
-import { PopupContext, PopupContextMethodParams } from './components/molecules/Popup.tsx';
+import { GlobalSearch } from './components/molecules/GlobalSearch.tsx';
+import { AuthContext, AuthState } from './context/AuthContext.tsx';
+import { APP_ROUTES } from './routes/paths.ts';
 
 const addPopup = (popups: PopupModel[], action: PopupContextMethodParams): PopupModel[] => {
     switch (action.type) {
@@ -19,8 +22,10 @@ const addPopup = (popups: PopupModel[], action: PopupContextMethodParams): Popup
 };
 
 function App() {
+    const navigate = useNavigate();
     const [popups, dispatch] = useReducer(addPopup, []);
     const [quickMsg, setQuickMsg] = useState<string>('');
+    const [searchOpen, setSearchOpen] = useState<boolean>(false);
 
     const [theme, setTheme] = useState<'light' | 'dark'>(() => {
         if (typeof window !== 'undefined') {
@@ -46,30 +51,53 @@ function App() {
         setTheme(prev => prev === 'dark' ? 'light' : 'dark');
     };
 
-    const [authStatus, setAuthStatus] = useState<LoginModel>({
+    const [authStatus, setAuthStatus] = useState<AuthState>({
         isAuthenticated: false,
+        id: "",
         user: "",
+        email: "",
+        role: "User",
         isLoading: true
     });
 
+    const checkAuth = useCallback(async () => {
+        try {
+            const response = await fetch('/api/User/check-status');
+            if (response.ok) {
+                const data = await response.json();
+                setAuthStatus({
+                    isAuthenticated: true,
+                    id: data.id || "",
+                    user: data.username || "",
+                    email: data.email || "",
+                    role: data.role || "User",
+                    isLoading: false
+                });
+            } else {
+                setAuthStatus({ isAuthenticated: false, id: "", user: "", email: "", role: "User", isLoading: false });
+            }
+        } catch (error) {
+            console.error("Authentication check failed:", error);
+            setAuthStatus({ isAuthenticated: false, id: "", user: "", email: "", role: "User", isLoading: false });
+        }
+    }, []);
+
     useEffect(() => {
-        const checkAuth = async () => {
-            try {
-                const response = await fetch('/api/User/check-status');
-                if (response.ok) {
-                    const data = await response.json();
-                    setAuthStatus({ isAuthenticated: true, user: data.username, isLoading: false });
-                } else {
-                    setAuthStatus({ isAuthenticated: false, user: "", isLoading: false });
+        checkAuth();
+    }, [checkAuth]);
+
+    useEffect(() => {
+        const handleGlobalKeys = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                if (authStatus.isAuthenticated) {
+                    setSearchOpen((prev) => !prev);
                 }
-            } catch (error) {
-                console.error("Authentication check failed:", error);
-                setAuthStatus({ isAuthenticated: false, user: "", isLoading: false });
             }
         };
-
-        checkAuth();
-    }, []);
+        window.addEventListener('keydown', handleGlobalKeys);
+        return () => window.removeEventListener('keydown', handleGlobalKeys);
+    }, [authStatus.isAuthenticated]);
 
     const handleLogoff = async () => {
         try {
@@ -81,7 +109,10 @@ function App() {
         } finally {
             setAuthStatus({
                 isAuthenticated: false,
+                id: "",
                 user: "",
+                email: "",
+                role: "User",
                 isLoading: false
             });
         }
@@ -93,13 +124,20 @@ function App() {
     };
 
     return (
-        <>
+        <AuthContext.Provider
+            value={{
+                auth: authStatus,
+                setAuth: setAuthStatus,
+                refreshAuth: checkAuth,
+                isAdmin: authStatus.role.toLowerCase() === 'admin'
+            }}
+        >
             {!authStatus.isLoading && authStatus.isAuthenticated && (
                 <PopupContext.Provider value={dispatch}>
                     <QuickMessageContext.Provider value={setQuickMsg}>
                         <div className="crm-app-shell">
                             <header className="crm-header">
-                                <div className="crm-brand">
+                                <div className="crm-brand" style={{ cursor: 'pointer' }} onClick={() => navigate(APP_ROUTES.DASHBOARD)}>
                                     <div className="crm-logo-icon">
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
@@ -114,11 +152,33 @@ function App() {
                                     </div>
                                 </div>
 
+                                <button
+                                    type="button"
+                                    className="crm-search-trigger"
+                                    onClick={() => setSearchOpen(true)}
+                                    title="Quick Search (Ctrl+K)"
+                                >
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <circle cx="11" cy="11" r="8"></circle>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                        </svg>
+                                        <span>Quick search...</span>
+                                    </span>
+                                    <kbd className="crm-search-kbd">Ctrl+K</kbd>
+                                </button>
+
                                 <div className="crm-header-user">
-                                    <div className="user-profile-badge">
+                                    <button
+                                        type="button"
+                                        className="user-profile-btn"
+                                        onClick={() => navigate(APP_ROUTES.PROFILE)}
+                                        title="My Profile & Password"
+                                    >
                                         <div className="user-avatar">{getInitials(authStatus.user)}</div>
                                         <span className="user-name">{authStatus.user}</span>
-                                    </div>
+                                        <span className="record-badge" style={{ fontSize: '0.68rem', padding: '0.1rem 0.4rem' }}>{authStatus.role}</span>
+                                    </button>
                                     <button
                                         type="button"
                                         className="crm-theme-toggle-btn"
@@ -163,6 +223,8 @@ function App() {
                                 </section>
                             </main>
 
+                            <GlobalSearch isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+
                             <div className="crm-popups-layer">
                                 {popups.map((pop) => (
                                     <Popup
@@ -197,7 +259,7 @@ function App() {
                     <span>Loading CRM...</span>
                 </div>
             )}
-        </>
+        </AuthContext.Provider>
     );
 }
 

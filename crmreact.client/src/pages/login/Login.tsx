@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
 import styles from './Login.module.css';
+import { AuthState } from '../../context/AuthContext.tsx';
 
-export interface LoginModel {
-    isAuthenticated: boolean;
-    user: string;
-    isLoading: boolean;
-}
+export type LoginModel = AuthState;
 
-export function Login(props: { setState: React.Dispatch<React.SetStateAction<LoginModel>> }) {
+export function Login(props: { setState: React.Dispatch<React.SetStateAction<AuthState>> }) {
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -37,14 +34,22 @@ export function Login(props: { setState: React.Dispatch<React.SetStateAction<Log
             });
 
             if (response.status !== 200) {
-                setError("Incorrect user name or password");
+                const msg = await response.text().catch(() => '');
+                setError(msg || "Incorrect user name or password");
                 setIsSubmitting(false);
                 return;
             }
 
             const data = await response.json();
             if (data && data.name) {
-                props.setState({ isAuthenticated: true, user: data.name, isLoading: false });
+                props.setState({
+                    isAuthenticated: true,
+                    id: data.id || '',
+                    user: data.name,
+                    email: data.email || '',
+                    role: data.role || 'User',
+                    isLoading: false
+                });
             } else {
                 setError("Incorrect user name or password");
             }
@@ -69,7 +74,7 @@ export function Login(props: { setState: React.Dispatch<React.SetStateAction<Log
                         </svg>
                     </div>
                     <h2 className={styles.title}>Personal CRM</h2>
-                    <p className={styles.subtitle}>Sign in to manage your relationships & tickets</p>
+                    <p className={styles.subtitle}>Sign in to manage your accounts, pipeline & tickets</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className={styles.form}>

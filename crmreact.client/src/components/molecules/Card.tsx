@@ -7,6 +7,7 @@ export interface CardProps {
     subtitle?: string;
     icon?: React.ReactNode;
     variant?: 'primary' | 'success' | 'warning' | 'danger' | 'default';
+    onClick?: () => void;
 }
 
 export function Card(props: CardProps) {
@@ -20,8 +21,21 @@ export function Card(props: CardProps) {
         ? styles.variantPrimary
         : '';
 
+    const interactiveClass = props.onClick ? styles.clickable : '';
+
     return (
-        <div className={`${styles.card} ${variantClass}`.trim()}>
+        <div
+            className={`${styles.card} ${variantClass} ${interactiveClass}`.trim()}
+            onClick={props.onClick}
+            role={props.onClick ? 'button' : undefined}
+            tabIndex={props.onClick ? 0 : undefined}
+            onKeyDown={props.onClick ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    props.onClick?.();
+                }
+            } : undefined}
+        >
             <div className={styles.cardTop}>
                 {props.title && <span className={styles.cardTitle}>{props.title}</span>}
                 {props.icon && <div className={styles.cardIcon}>{props.icon}</div>}
