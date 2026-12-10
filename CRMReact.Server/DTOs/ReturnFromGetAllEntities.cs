@@ -1,10 +1,8 @@
-﻿using CRMReact.DTOs.Interfaces;
-
-namespace CRMReact.Server.DTOs
+﻿namespace CRMReact.Server.DTOs
 {
-    public class ReturnFromGetAllEntities<TDTO> 
+    public class ReturnFromGetAllEntities<TDTO>
     {
-        public IEnumerable<TDTO> Entities { get; set; }
+        public IEnumerable<TDTO> Entities { get; set; } = Array.Empty<TDTO>();
         public int Count { get; set; }
     }
 }

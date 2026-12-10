@@ -112,7 +112,7 @@ namespace CRMReact.Tests
                 var controller = new AccountController(uow, CreateMapper());
                 AttachHttpContext(controller);
 
-                var page2 = controller.GetAllEntities(null, from: 10, to: 20, sortBy: "name", sortDir: "asc");
+                var page2 = await controller.GetAllEntities(null, from: 10, to: 20, sortBy: "name", sortDir: "asc");
                 Assert.Equal(25, page2.Count);
                 Assert.NotNull(page2.Entities);
                 var items = page2.Entities.ToList();
@@ -207,7 +207,7 @@ namespace CRMReact.Tests
                 Assert.True(created.IsInternal);
                 Assert.Equal("support_agent", created.AuthorName);
 
-                var listRes = controller.GetComments(ticketId);
+                var listRes = await controller.GetComments(ticketId);
                 var list = Assert.IsType<List<TicketCommentDTO>>(Assert.IsType<OkObjectResult>(listRes).Value);
                 Assert.Single(list);
 
@@ -238,12 +238,12 @@ namespace CRMReact.Tests
 
                 var searchController = new SearchController(uow);
                 AttachHttpContext(searchController);
-                var searchOk = Assert.IsType<OkObjectResult>(searchController.Search("Globex"));
+                var searchOk = Assert.IsType<OkObjectResult>(await searchController.Search("Globex"));
                 Assert.NotNull(searchOk.Value);
 
                 var dashController = new DashboardController(uow);
                 AttachHttpContext(dashController);
-                var dashOk = Assert.IsType<OkObjectResult>(dashController.ReturnDashboard());
+                var dashOk = Assert.IsType<OkObjectResult>(await dashController.ReturnDashboard());
                 var json = System.Text.Json.JsonSerializer.Serialize(dashOk.Value);
                 Assert.Contains("\"numberOfAccounts\":1", json);
                 Assert.Contains("\"numberOfContacts\":1", json);
@@ -263,6 +263,56 @@ namespace CRMReact.Tests
             var bytes = CsvExportHelper.ToCsvBytes(rows, ("Name", r => r.Name), ("Value", r => r.Value));
             var csv = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
             Assert.Contains("\"Acme, \"\"Inc.\"\"\",42", csv);
+        }
+
+        [Fact]
+        public async Task DomainValidationExceptionHandler_ShouldReturnHttp400ValidationProblemDetails()
+        {
+            var logger = new LoggerFactory().CreateLogger<CRMReact.Server.Handlers.DomainValidationExceptionHandler>();
+            var handler = new CRMReact.Server.Handlers.DomainValidationExceptionHandler(logger);
+
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Path = "/api/Contact";
+            httpContext.Response.Body = new MemoryStream();
+
+            var ex = new CRMReact.Domain.Base.Exceptions.DomainValidationException(new[]
+            {
+                new System.ComponentModel.DataAnnotations.ValidationResult("Name is required", new[] { "Name" }),
+                new System.ComponentModel.DataAnnotations.ValidationResult("Email is invalid", new[] { "Email" })
+            });
+
+            var handled = await handler.TryHandleAsync(httpContext, ex, CancellationToken.None);
+
+            Assert.True(handled);
+            Assert.Equal(StatusCodes.Status400BadRequest, httpContext.Response.StatusCode);
+
+            httpContext.Response.Body.Position = 0;
+            using var doc = await System.Text.Json.JsonDocument.ParseAsync(httpContext.Response.Body);
+            var root = doc.RootElement;
+            Assert.Equal(400, root.GetProperty("status").GetInt32());
+            Assert.Equal("Validation Failed", root.GetProperty("title").GetString());
+            Assert.Contains("Name is required", root.GetProperty("detail").GetString());
+            Assert.Equal("Name is required", root.GetProperty("errors").GetProperty("Name")[0].GetString());
+            Assert.Equal("Email is invalid", root.GetProperty("errors").GetProperty("Email")[0].GetString());
+        }
+
+        [Fact]
+        public async Task DealService_ShouldRejectInvalidStageAndKeepExistingStage()
+        {
+            var (conn, ctx, uow) = CreateSqliteUow();
+            using (conn)
+            using (ctx)
+            {
+                var dealId = Guid.NewGuid();
+                uow.Deals.Add(new Deal { Id = dealId, Title = "Guardrail Deal", Stage = "Qualified", Value = 1000, Probability = 30 });
+                await uow.Commit();
+
+                var service = new DealService(uow);
+                var updated = await service.UpdateStageAsync(dealId, "NotARealStage");
+                Assert.NotNull(updated);
+                Assert.Equal("Qualified", updated!.Stage);
+                Assert.Equal(30, updated.Probability);
+            }
         }
 
         private class StubCurrentUserProvider : ICurrentUserProvider

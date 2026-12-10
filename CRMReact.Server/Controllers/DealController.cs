@@ -13,8 +13,12 @@ namespace CRMReact.Server.Controllers
     [ApiController]
     public class DealController : AppController<Deal, DealDTO>
     {
-        public DealController(IUnitOfWork unitOfWork, IMapper mapper) : base(unitOfWork, unitOfWork.Deals, mapper)
+        private readonly IDealService _dealService;
+
+        public DealController(IUnitOfWork unitOfWork, IMapper mapper, IDealService? dealService = null)
+            : base(unitOfWork, unitOfWork.Deals, mapper)
         {
+            _dealService = dealService ?? new DealService(unitOfWork);
         }
 
         protected override Expression<Func<Deal, DealDTO>> SelectExpression => x => new DealDTO
@@ -104,29 +108,24 @@ namespace CRMReact.Server.Controllers
 
         [HttpPatch("{id:guid}/stage")]
         [Authorize]
-        public async Task<ActionResult> UpdateStage(Guid id, [FromBody] UpdateStageRequest request)
+        public async Task<ActionResult> UpdateStage(Guid id, [FromBody] UpdateStageRequest request, CancellationToken cancellationToken = default)
         {
-            var deal = Repository.FindByExpression(x => x.Id == id).FirstOrDefault();
+            var deal = await _dealService.UpdateStageAsync(id, request.Stage, cancellationToken);
             if (deal == null)
             {
                 return NotFound();
             }
 
-            deal.Stage = string.IsNullOrWhiteSpace(request.Stage) ? deal.Stage : request.Stage;
-            if (deal.Stage == "Won") deal.Probability = 100;
-            else if (deal.Stage == "Lost") deal.Probability = 0;
-
-            await UnitOfWork.Commit();
-            var dto = Repository.FindByExpression(x => x.Id == id).Select(SelectExpression).FirstOrDefault();
+            var dto = await Repository.FindByExpression(x => x.Id == id).AsNoTrackingSafe().Select(SelectExpression).FirstOrDefaultSafeAsync(cancellationToken);
             return Ok(dto ?? Mapper.Map<DealDTO>(deal));
         }
 
         [HttpGet("export")]
         [Authorize]
-        public IActionResult ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null)
+        public async Task<IActionResult> ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null, CancellationToken cancellationToken = default)
         {
-            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))), sortBy, sortDir);
-            var rows = query.Select(SelectExpression).ToList();
+            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))).AsNoTrackingSafe(), sortBy, sortDir);
+            var rows = await query.Select(SelectExpression).ToListSafeAsync(cancellationToken);
             var bytes = CsvExportHelper.ToCsvBytes(
                 rows,
                 ("Title", r => r.Title),

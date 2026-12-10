@@ -79,7 +79,12 @@ Default credentials: **`admin`** / **`admin`**
 ### Run Tests
 
 ```bash
+# Backend (.NET 11 / xUnit)
 dotnet test
+
+# Frontend (Vitest + React Testing Library)
+cd crmreact.client
+npm test
 ```
 
 ### Database Migrations
@@ -103,6 +108,9 @@ Settings in `CRMReact.Server/appsettings.json` (overrideable via environment var
   },
   "Database": {
     "AutoMigrate": true
+  },
+  "DataProtection": {
+    "KeyPath": ""
   }
 }
 ```
@@ -110,6 +118,18 @@ Settings in `CRMReact.Server/appsettings.json` (overrideable via environment var
 ---
 
 ## Production Build & Deployment
+
+### Option 1: Docker Compose (Recommended)
+
+Run the multi-stage production container (bundles React with Vite in stage 1, publishes `.NET 11` in stage 2, and runs a minimal ASP.NET Core 11 runtime image with persistent volumes for SQLite and Data Protection keys):
+
+```bash
+docker compose up -d --build
+```
+
+The app will be available on `http://localhost:8080` with health check at `/healthz`.
+
+### Option 2: Direct `dotnet publish`
 
 You do **not** need Vite or Node.js on your production server. Publishing `CRMReact.Server` automatically compiles and bundles the React app into static files inside `wwwroot/`:
 

@@ -5,6 +5,7 @@ using CRMReact.DTOs.Interfaces;
 using CRMReact.Server.Handlers;
 using CRMReact.Server.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -21,19 +22,30 @@ builder.Services.AddControllers()
     {
         options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
     });
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddDataProtection();
+
+var dataProtectionBuilder = builder.Services.AddDataProtection()
+    .SetApplicationName("CRMReact");
+var keyPath = builder.Configuration["DataProtection:KeyPath"];
+if (!string.IsNullOrWhiteSpace(keyPath))
+{
+    Directory.CreateDirectory(keyPath);
+    dataProtectionBuilder.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+}
+
 builder.Services.AddSingleton<ITotpService, TotpService>();
 builder.Services.AddScoped<ICurrentUserProvider, HttpCurrentUserProvider>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
+builder.Services.AddScoped<IDealService, DealService>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Data Source=database/database.db";
 
-// Ensure directory exists for file-based SQLite databases (important for clean production deploys)
+// Ensure directory exists for file-based SQLite databases (important for clean production/Docker deploys)
 var sqliteBuilder = new SqliteConnectionStringBuilder(connectionString);
 if (!string.IsNullOrWhiteSpace(sqliteBuilder.DataSource) && sqliteBuilder.DataSource != ":memory:")
 {
@@ -58,6 +70,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/api/User/Login";
         options.LogoutPath = "/api/User/Logoff";
         options.ExpireTimeSpan = TimeSpan.FromHours(24);
+        options.SlidingExpiration = true;
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -100,15 +116,19 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+// Lightweight container health check endpoint
+app.MapGet("/healthz", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
 
-app.MapFallbackToFile("/index.html");
+// Default-deny for all API controllers unless explicitly marked [AllowAnonymous]
+app.MapControllers().RequireAuthorization();
+
+app.MapFallbackToFile("/index.html").AllowAnonymous();
 
 app.Run();

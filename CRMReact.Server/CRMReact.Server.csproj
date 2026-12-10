@@ -24,7 +24,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\crmreact.client\crmreact.client.esproj">
+    <ProjectReference Include="..\crmreact.client\crmreact.client.esproj" Condition="'$(SkipClientBuild)' != 'true'">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
     <ProjectReference Include="..\CRMReact.Data\CRMReact.Data.csproj" />

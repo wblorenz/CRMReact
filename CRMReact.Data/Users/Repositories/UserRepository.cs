@@ -1,5 +1,4 @@
 ﻿using CRMReact.Domain.Users.Entities;
-using CRMReact.Domain.Users.Entities;
 using CRMReact.Domain.Users.Repositories;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;

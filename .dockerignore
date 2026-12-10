@@ -1,0 +1,23 @@
+# Git & IDE metadata
+.git
+.github
+.idea
+.vs
+.vscode
+.agents
+
+# Build & dependency artifacts
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+publish/
+
+# Local SQLite database files
+CRMReact.Server/database/*.db
+CRMReact.Server/database/*.db-shm
+CRMReact.Server/database/*.db-wal
+
+# Tests & Aspire host not required for server image
+CRMReact.Tests/
+CRMReact.AppHost/

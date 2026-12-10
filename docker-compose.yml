@@ -1,0 +1,21 @@
+services:
+  crmreact:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crmreact
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Data Source=/app/data/database.db"
+      Database__AutoMigrate: "true"
+      DataProtection__KeyPath: "/app/keys"
+    volumes:
+      - crm_data:/app/data
+      - crm_keys:/app/keys
+
+volumes:
+  crm_data:
+  crm_keys:

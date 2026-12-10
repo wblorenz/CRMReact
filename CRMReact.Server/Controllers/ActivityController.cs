@@ -119,9 +119,9 @@ namespace CRMReact.Server.Controllers
 
         [HttpPatch("{id:guid}/toggle-complete")]
         [Authorize]
-        public async Task<ActionResult> ToggleComplete(Guid id)
+        public async Task<ActionResult> ToggleComplete(Guid id, CancellationToken cancellationToken = default)
         {
-            var activity = Repository.FindByExpression(x => x.Id == id).FirstOrDefault();
+            var activity = await Repository.FindByExpression(x => x.Id == id).FirstOrDefaultSafeAsync(cancellationToken);
             if (activity == null)
             {
                 return NotFound();
@@ -131,16 +131,16 @@ namespace CRMReact.Server.Controllers
             activity.CompletedAt = activity.IsCompleted ? DateTime.UtcNow : null;
             await UnitOfWork.Commit();
 
-            var dto = Repository.FindByExpression(x => x.Id == id).Select(SelectExpression).FirstOrDefault();
+            var dto = await Repository.FindByExpression(x => x.Id == id).AsNoTrackingSafe().Select(SelectExpression).FirstOrDefaultSafeAsync(cancellationToken);
             return Ok(dto ?? Mapper.Map<ActivityDTO>(activity));
         }
 
         [HttpGet("export")]
         [Authorize]
-        public IActionResult ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null)
+        public async Task<IActionResult> ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null, CancellationToken cancellationToken = default)
         {
-            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))), sortBy, sortDir);
-            var rows = query.Select(SelectExpression).ToList();
+            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))).AsNoTrackingSafe(), sortBy, sortDir);
+            var rows = await query.Select(SelectExpression).ToListSafeAsync(cancellationToken);
             var bytes = CsvExportHelper.ToCsvBytes(
                 rows,
                 ("Type", r => r.Type),

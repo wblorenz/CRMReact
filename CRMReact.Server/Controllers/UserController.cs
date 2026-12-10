@@ -79,6 +79,7 @@ namespace CRMReact.Server.Controllers
         private record SetupTokenPayload(Guid UserId, string Secret);
 
         [HttpPost("Login")]
+        [AllowAnonymous]
         public async Task<ActionResult> Login([FromBody] LoginRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Password))
@@ -119,6 +120,7 @@ namespace CRMReact.Server.Controllers
         }
 
         [HttpPost("verify-2fa")]
+        [AllowAnonymous]
         public async Task<ActionResult> VerifyTwoFactor([FromBody] VerifyTwoFactorRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.TwoFactorToken) || string.IsNullOrWhiteSpace(request.Code))
@@ -471,14 +473,14 @@ namespace CRMReact.Server.Controllers
 
         [HttpPost]
         [Authorize]
-        public override async Task<ActionResult> Insert([FromBody] UserDTO dto)
+        public override async Task<ActionResult> Insert([FromBody] UserDTO dto, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(dto.Password))
             {
                 return BadRequest("Password is required.");
             }
 
-            var exists = Repository.FindByExpression(u => u.Name == dto.Name).Any();
+            var exists = await Repository.FindByExpression(u => u.Name == dto.Name).AnySafeAsync(cancellationToken);
             if (exists)
             {
                 return Conflict("A user with this username already exists.");
@@ -498,7 +500,7 @@ namespace CRMReact.Server.Controllers
 
         [HttpPut]
         [Authorize]
-        public override async Task<ActionResult> Edit([FromBody] UserDTO dto)
+        public override async Task<ActionResult> Edit([FromBody] UserDTO dto, CancellationToken cancellationToken = default)
         {
             if (!Guid.TryParse(dto.Id ?? "", out var localGuid))
             {
@@ -549,13 +551,14 @@ namespace CRMReact.Server.Controllers
 
         [Authorize]
         [HttpGet("lookup")]
-        public IActionResult LookupUsers()
+        public async Task<IActionResult> LookupUsers(CancellationToken cancellationToken = default)
         {
-            var users = Repository
+            var users = await Repository
                 .FindByExpression(x => x.IsActive)
+                .AsNoTrackingSafe()
                 .OrderBy(x => x.Name)
                 .Select(x => new { id = x.Id.ToString(), name = x.Name, role = x.Role })
-                .ToList();
+                .ToListSafeAsync(cancellationToken);
             return Ok(users);
         }
 
@@ -629,10 +632,10 @@ namespace CRMReact.Server.Controllers
 
         [HttpGet("export")]
         [Authorize]
-        public IActionResult ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null)
+        public async Task<IActionResult> ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null, CancellationToken cancellationToken = default)
         {
-            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))), sortBy, sortDir);
-            var rows = query.Select(SelectExpression).ToList();
+            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))).AsNoTrackingSafe(), sortBy, sortDir);
+            var rows = await query.Select(SelectExpression).ToListSafeAsync(cancellationToken);
             var bytes = CsvExportHelper.ToCsvBytes(
                 rows,
                 ("Name", r => r.Name),

@@ -123,10 +123,11 @@ namespace CRMReact.Server.Controllers
 
         [HttpGet("{ticketId:guid}/comments")]
         [Authorize]
-        public ActionResult GetComments(Guid ticketId)
+        public async Task<ActionResult> GetComments(Guid ticketId, CancellationToken cancellationToken = default)
         {
-            var comments = UnitOfWork.TicketComments
+            var comments = await UnitOfWork.TicketComments
                 .FindByExpression(c => c.TicketId == ticketId)
+                .AsNoTrackingSafe()
                 .OrderBy(c => c.CreatedAt)
                 .Select(c => new TicketCommentDTO
                 {
@@ -140,7 +141,7 @@ namespace CRMReact.Server.Controllers
                     UpdatedAt = c.UpdatedAt,
                     CreatedBy = c.CreatedBy
                 })
-                .ToList();
+                .ToListSafeAsync(cancellationToken);
 
             return Ok(comments);
         }
@@ -217,10 +218,10 @@ namespace CRMReact.Server.Controllers
 
         [HttpGet("export")]
         [Authorize]
-        public IActionResult ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null)
+        public async Task<IActionResult> ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null, CancellationToken cancellationToken = default)
         {
-            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))), sortBy, sortDir);
-            var rows = query.Select(SelectExpression).ToList();
+            var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))).AsNoTrackingSafe(), sortBy, sortDir);
+            var rows = await query.Select(SelectExpression).ToListSafeAsync(cancellationToken);
             var bytes = CsvExportHelper.ToCsvBytes(
                 rows,
                 ("Title", r => r.Title),
