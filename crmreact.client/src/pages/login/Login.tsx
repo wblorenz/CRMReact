@@ -1,14 +1,21 @@
 import React, { useState } from 'react';
 import styles from './Login.module.css';
 import { AuthState } from '../../context/AuthContext.tsx';
+import { TotpLogin } from './TotpLogin.tsx';
 
 export type LoginModel = AuthState;
+
+interface TwoFactorChallenge {
+    username: string;
+    token: string;
+}
 
 export function Login(props: { setState: React.Dispatch<React.SetStateAction<AuthState>> }) {
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [twoFactorChallenge, setTwoFactorChallenge] = useState<TwoFactorChallenge | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -24,7 +31,7 @@ export function Login(props: { setState: React.Dispatch<React.SetStateAction<Aut
             const response = await fetch('/api/User/Login', {
                 method: 'POST',
                 headers: {
-                    'Accept': 'application/json',
+                    Accept: 'application/json',
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
@@ -35,31 +42,50 @@ export function Login(props: { setState: React.Dispatch<React.SetStateAction<Aut
 
             if (response.status !== 200) {
                 const msg = await response.text().catch(() => '');
-                setError(msg || "Incorrect user name or password");
-                setIsSubmitting(false);
+                setError(msg || 'Incorrect user name or password');
                 return;
             }
 
             const data = await response.json();
-            if (data && data.name) {
+            if (data && data.requiresTwoFactor && data.twoFactorToken) {
+                setTwoFactorChallenge({
+                    username: data.name || name,
+                    token: data.twoFactorToken
+                });
+            } else if (data && data.name) {
                 props.setState({
                     isAuthenticated: true,
                     id: data.id || '',
                     user: data.name,
                     email: data.email || '',
                     role: data.role || 'User',
+                    twoFactorEnabled: Boolean(data.twoFactorEnabled),
                     isLoading: false
                 });
             } else {
-                setError("Incorrect user name or password");
+                setError('Incorrect user name or password');
             }
         } catch (err) {
-            console.error("Login request failed", err);
-            setError("Failed to connect to authentication server.");
+            console.error('Login request failed', err);
+            setError('Failed to connect to authentication server.');
         } finally {
             setIsSubmitting(false);
         }
     };
+
+    if (twoFactorChallenge) {
+        return (
+            <TotpLogin
+                username={twoFactorChallenge.username}
+                twoFactorToken={twoFactorChallenge.token}
+                onSuccess={(auth) => props.setState(auth)}
+                onBack={() => {
+                    setTwoFactorChallenge(null);
+                    setError(null);
+                }}
+            />
+        );
+    }
 
     return (
         <div className={styles.container}>
@@ -85,7 +111,7 @@ export function Login(props: { setState: React.Dispatch<React.SetStateAction<Aut
                             type="text"
                             placeholder="e.g. admin"
                             value={name}
-                            onChange={e => setName(e.target.value)}
+                            onChange={(e) => setName(e.target.value)}
                             required
                             autoComplete="username"
                             disabled={isSubmitting}
@@ -99,7 +125,7 @@ export function Login(props: { setState: React.Dispatch<React.SetStateAction<Aut
                             type="password"
                             placeholder="••••••••"
                             value={password}
-                            onChange={e => setPassword(e.target.value)}
+                            onChange={(e) => setPassword(e.target.value)}
                             required
                             autoComplete="current-password"
                             disabled={isSubmitting}

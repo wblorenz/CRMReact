@@ -1,0 +1,28 @@
+.otpInput {
+    text-align: center;
+    letter-spacing: 0.35em;
+    font-size: 1.15rem !important;
+    font-weight: 700;
+    font-family: monospace;
+}
+
+.recoveryInput {
+    text-align: center;
+    letter-spacing: 0.12em;
+    font-size: 1.05rem !important;
+    font-weight: 700;
+    font-family: monospace;
+}
+
+.actionsRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+.secondaryActionBtn {
+    font-size: 0.78rem !important;
+    padding: 0.4rem 0.7rem !important;
+}

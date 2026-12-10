@@ -71,6 +71,7 @@ function App() {
                     user: data.username || "",
                     email: data.email || "",
                     role: data.role || "User",
+                    twoFactorEnabled: Boolean(data.twoFactorEnabled),
                     isLoading: false
                 });
             } else {

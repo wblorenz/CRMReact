@@ -165,6 +165,7 @@ export function UsersList() {
                                     <th className="sortable" onClick={() => handleSort('role')}>
                                         Role <span className="sort-indicator">{sortIcon('role')}</span>
                                     </th>
+                                    <th>2FA</th>
                                     <th>Status</th>
                                     <th>Created</th>
                                     <th style={{ width: '90px', textAlign: 'right' }}>Actions</th>
@@ -178,6 +179,11 @@ export function UsersList() {
                                         </td>
                                         <td>{u.email || <span style={{ color: 'var(--text-muted)' }}>—</span>}</td>
                                         <td><span className={`status-badge ${getStatusBadgeClass(u.role)}`}>{u.role}</span></td>
+                                        <td>
+                                            <span className={`status-badge ${u.twoFactorEnabled ? 'badge-success' : 'badge-neutral'}`}>
+                                                {u.twoFactorEnabled ? 'TOTP' : 'Off'}
+                                            </span>
+                                        </td>
                                         <td>
                                             <span className={`status-badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>
                                                 {u.isActive ? 'Active' : 'Inactive'}

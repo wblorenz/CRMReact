@@ -19,6 +19,13 @@ namespace CRMReact.Domain.Users.Entities
         public string Role { get; set; } = "User";
         public bool IsActive { get; set; } = true;
 
+        public bool TwoFactorEnabled { get; set; }
+        [StringLength(500)]
+        public string? TwoFactorSecret { get; set; }
+        [StringLength(2000)]
+        public string? TwoFactorRecoveryCodes { get; set; }
+        public long? LastTotpTimeStep { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         [StringLength(150)]

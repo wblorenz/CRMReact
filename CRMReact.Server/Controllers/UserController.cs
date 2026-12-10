@@ -7,21 +7,61 @@ using CRMReact.Server.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Linq.Expressions;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace CRMReact.Server.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class UserController(IUnitOfWork unitOfWork, IMapper mapper, IPasswordHasher<User> passwordHasher) : AppController<User, UserDTO>(unitOfWork, unitOfWork.Users, mapper)
+    public class UserController(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        IPasswordHasher<User> passwordHasher,
+        ITotpService? totpService = null,
+        IDataProtectionProvider? dataProtectionProvider = null)
+        : AppController<User, UserDTO>(unitOfWork, unitOfWork.Users, mapper)
     {
+        private const string TotpIssuer = "Personal CRM";
+        private readonly ITotpService _totpService = totpService ?? new TotpService();
+        private readonly IDataProtectionProvider _dataProtectionProvider = dataProtectionProvider ?? new EphemeralDataProtectionProvider();
+
+        private IDataProtector SecretProtector => _dataProtectionProvider.CreateProtector("CRMReact.TwoFactor.Secret.v1");
+        private ITimeLimitedDataProtector LoginChallengeProtector => _dataProtectionProvider.CreateProtector("CRMReact.TwoFactor.LoginChallenge.v1").ToTimeLimitedDataProtector();
+        private ITimeLimitedDataProtector SetupTokenProtector => _dataProtectionProvider.CreateProtector("CRMReact.TwoFactor.SetupToken.v1").ToTimeLimitedDataProtector();
+
         public class LoginRequest
         {
             public string? Name { get; set; }
             public string? Password { get; set; }
+        }
+
+        public class VerifyTwoFactorRequest
+        {
+            public string TwoFactorToken { get; set; } = string.Empty;
+            public string Code { get; set; } = string.Empty;
+        }
+
+        public class EnableTwoFactorRequest
+        {
+            public string SetupToken { get; set; } = string.Empty;
+            public string Code { get; set; } = string.Empty;
+        }
+
+        public class DisableTwoFactorRequest
+        {
+            public string CurrentPassword { get; set; } = string.Empty;
+            public string Code { get; set; } = string.Empty;
+        }
+
+        public class RegenerateRecoveryCodesRequest
+        {
+            public string CurrentPassword { get; set; } = string.Empty;
         }
 
         public class ChangePasswordRequest
@@ -35,6 +75,8 @@ namespace CRMReact.Server.Controllers
             public string Name { get; set; } = string.Empty;
             public string? Email { get; set; }
         }
+
+        private record SetupTokenPayload(Guid UserId, string Secret);
 
         [HttpPost("Login")]
         public async Task<ActionResult> Login([FromBody] LoginRequest request)
@@ -55,10 +97,326 @@ namespace CRMReact.Server.Controllers
                 return Unauthorized("User account is inactive.");
             }
 
-            PasswordVerificationResult verificationResult = PasswordVerificationResult.Failed;
+            if (!await VerifyAndUpgradePasswordAsync(user, request.Password))
+            {
+                return Unauthorized("Invalid credentials");
+            }
+
+            if (user.TwoFactorEnabled && !string.IsNullOrWhiteSpace(user.TwoFactorSecret))
+            {
+                var twoFactorToken = LoginChallengeProtector.Protect(user.Id.ToString(), TimeSpan.FromMinutes(5));
+                return Ok(new
+                {
+                    requiresTwoFactor = true,
+                    twoFactorToken,
+                    name = user.Name
+                });
+            }
+
+            var userDto = Mapper.Map<UserDTO>(user);
+            await SignInUserAsync(user);
+            return Ok(userDto);
+        }
+
+        [HttpPost("verify-2fa")]
+        public async Task<ActionResult> VerifyTwoFactor([FromBody] VerifyTwoFactorRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TwoFactorToken) || string.IsNullOrWhiteSpace(request.Code))
+            {
+                return Unauthorized("Verification code is required.");
+            }
+
+            string userIdStr;
             try
             {
-                verificationResult = passwordHasher.VerifyHashedPassword(user, user.Password, request.Password);
+                userIdStr = LoginChallengeProtector.Unprotect(request.TwoFactorToken);
+            }
+            catch (CryptographicException)
+            {
+                return Unauthorized("Two-factor session expired. Please sign in again.");
+            }
+
+            if (!Guid.TryParse(userIdStr, out var userId))
+            {
+                return Unauthorized("Invalid two-factor session.");
+            }
+
+            var user = await Repository.GetByIdAsync(userId);
+            if (user == null || !user.IsActive || !user.TwoFactorEnabled || string.IsNullOrWhiteSpace(user.TwoFactorSecret))
+            {
+                return Unauthorized("Two-factor authentication is not available for this account.");
+            }
+
+            var verified = await VerifyUserTwoFactorCodeAsync(user, request.Code, consumeRecoveryCode: true, enforceReplayProtection: true);
+            if (!verified)
+            {
+                return Unauthorized("Invalid verification or recovery code.");
+            }
+
+            var userDto = Mapper.Map<UserDTO>(user);
+            await SignInUserAsync(user);
+            return Ok(userDto);
+        }
+
+        [Authorize]
+        [HttpGet("2fa/status")]
+        public async Task<ActionResult> GetTwoFactorStatus()
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null)
+            {
+                return NotFound("Current user not found.");
+            }
+
+            var recoveryHashes = DeserializeRecoveryCodes(user.TwoFactorRecoveryCodes);
+            return Ok(new
+            {
+                enabled = user.TwoFactorEnabled,
+                remainingRecoveryCodes = user.TwoFactorEnabled ? recoveryHashes.Count : 0
+            });
+        }
+
+        [Authorize]
+        [HttpPost("2fa/setup")]
+        public async Task<ActionResult> SetupTwoFactor()
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null)
+            {
+                return NotFound("Current user not found.");
+            }
+
+            var secret = _totpService.GenerateSecretKey();
+            var accountLabel = !string.IsNullOrWhiteSpace(user.Email) ? user.Email : user.Name;
+            var otpauthUri = _totpService.BuildOtpAuthUri(TotpIssuer, accountLabel, secret);
+            var payload = JsonSerializer.Serialize(new SetupTokenPayload(user.Id, secret));
+            var setupToken = SetupTokenProtector.Protect(payload, TimeSpan.FromMinutes(15));
+
+            return Ok(new
+            {
+                setupToken,
+                manualEntryKey = secret,
+                formattedKey = _totpService.FormatManualKey(secret),
+                otpauthUri,
+                issuer = TotpIssuer
+            });
+        }
+
+        [Authorize]
+        [HttpPost("2fa/enable")]
+        public async Task<ActionResult> EnableTwoFactor([FromBody] EnableTwoFactorRequest request)
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null)
+            {
+                return NotFound("Current user not found.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.SetupToken) || string.IsNullOrWhiteSpace(request.Code))
+            {
+                return BadRequest("Setup token and 6-digit verification code are required.");
+            }
+
+            SetupTokenPayload? payload;
+            try
+            {
+                var json = SetupTokenProtector.Unprotect(request.SetupToken);
+                payload = JsonSerializer.Deserialize<SetupTokenPayload>(json);
+            }
+            catch (CryptographicException)
+            {
+                return BadRequest("Setup session expired. Please restart 2FA setup.");
+            }
+
+            if (payload == null || payload.UserId != user.Id || string.IsNullOrWhiteSpace(payload.Secret))
+            {
+                return BadRequest("Invalid 2FA setup token.");
+            }
+
+            if (!_totpService.VerifyCode(payload.Secret, request.Code, out var matchedStep))
+            {
+                return BadRequest("Invalid 6-digit verification code. Check your authenticator app clock and try again.");
+            }
+
+            var recoveryCodes = _totpService.GenerateRecoveryCodes(8);
+            var hashedRecoveryCodes = recoveryCodes.Select(c => _totpService.HashRecoveryCode(c)).ToList();
+
+            user.TwoFactorSecret = SecretProtector.Protect(payload.Secret);
+            user.TwoFactorRecoveryCodes = JsonSerializer.Serialize(hashedRecoveryCodes);
+            user.TwoFactorEnabled = true;
+            user.LastTotpTimeStep = matchedStep;
+
+            await UnitOfWork.Commit();
+
+            return Ok(new
+            {
+                enabled = true,
+                recoveryCodes
+            });
+        }
+
+        [Authorize]
+        [HttpPost("2fa/disable")]
+        public async Task<ActionResult> DisableTwoFactor([FromBody] DisableTwoFactorRequest request)
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null || string.IsNullOrEmpty(user.Password))
+            {
+                return NotFound("Current user not found.");
+            }
+
+            if (!user.TwoFactorEnabled)
+            {
+                return BadRequest("Two-factor authentication is not currently enabled.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.CurrentPassword) || !VerifyPasswordOnly(user, request.CurrentPassword))
+            {
+                return BadRequest("Current password is incorrect.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Code) || !await VerifyUserTwoFactorCodeAsync(user, request.Code, consumeRecoveryCode: false, enforceReplayProtection: false))
+            {
+                return BadRequest("Invalid 6-digit verification or recovery code.");
+            }
+
+            user.TwoFactorEnabled = false;
+            user.TwoFactorSecret = null;
+            user.TwoFactorRecoveryCodes = null;
+            user.LastTotpTimeStep = null;
+
+            await UnitOfWork.Commit();
+
+            return Ok(new { enabled = false, message = "Two-factor authentication has been disabled." });
+        }
+
+        [Authorize]
+        [HttpPost("2fa/recovery-codes")]
+        public async Task<ActionResult> RegenerateRecoveryCodes([FromBody] RegenerateRecoveryCodesRequest request)
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null || string.IsNullOrEmpty(user.Password))
+            {
+                return NotFound("Current user not found.");
+            }
+
+            if (!user.TwoFactorEnabled)
+            {
+                return BadRequest("Enable two-factor authentication before generating recovery codes.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.CurrentPassword) || !VerifyPasswordOnly(user, request.CurrentPassword))
+            {
+                return BadRequest("Current password is incorrect.");
+            }
+
+            var recoveryCodes = _totpService.GenerateRecoveryCodes(8);
+            var hashedRecoveryCodes = recoveryCodes.Select(c => _totpService.HashRecoveryCode(c)).ToList();
+            user.TwoFactorRecoveryCodes = JsonSerializer.Serialize(hashedRecoveryCodes);
+
+            await UnitOfWork.Commit();
+
+            return Ok(new { recoveryCodes });
+        }
+
+        private async Task<bool> VerifyUserTwoFactorCodeAsync(User user, string code, bool consumeRecoveryCode, bool enforceReplayProtection)
+        {
+            if (!string.IsNullOrWhiteSpace(user.TwoFactorSecret))
+            {
+                string secret;
+                try
+                {
+                    secret = SecretProtector.Unprotect(user.TwoFactorSecret);
+                }
+                catch (CryptographicException)
+                {
+                    return false;
+                }
+
+                if (_totpService.VerifyCode(secret, code, out var matchedStep))
+                {
+                    if (enforceReplayProtection && user.LastTotpTimeStep.HasValue && matchedStep <= user.LastTotpTimeStep.Value)
+                    {
+                        return false;
+                    }
+
+                    if (enforceReplayProtection)
+                    {
+                        user.LastTotpTimeStep = matchedStep;
+                        await UnitOfWork.Commit();
+                    }
+                    return true;
+                }
+            }
+
+            var recoveryHashes = DeserializeRecoveryCodes(user.TwoFactorRecoveryCodes);
+            for (int i = 0; i < recoveryHashes.Count; i++)
+            {
+                if (_totpService.VerifyRecoveryCode(recoveryHashes[i], code))
+                {
+                    if (consumeRecoveryCode)
+                    {
+                        recoveryHashes.RemoveAt(i);
+                        user.TwoFactorRecoveryCodes = JsonSerializer.Serialize(recoveryHashes);
+                        await UnitOfWork.Commit();
+                    }
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static List<string> DeserializeRecoveryCodes(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new List<string>();
+            try
+            {
+                return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+            }
+            catch (JsonException)
+            {
+                return new List<string>();
+            }
+        }
+
+        private async Task<User?> GetCurrentUserAsync()
+        {
+            var userIdStr = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+            User? user = null;
+            if (Guid.TryParse(userIdStr, out var userGuid))
+            {
+                user = await Repository.GetByIdAsync(userGuid);
+            }
+            if (user == null && !string.IsNullOrEmpty(User?.Identity?.Name))
+            {
+                user = Repository.FindByExpression(u => u.Name == User.Identity.Name).FirstOrDefault();
+            }
+            return user;
+        }
+
+        private bool VerifyPasswordOnly(User user, string rawPassword)
+        {
+            if (string.IsNullOrEmpty(user.Password)) return false;
+            try
+            {
+                var result = passwordHasher.VerifyHashedPassword(user, user.Password, rawPassword);
+                return result != PasswordVerificationResult.Failed;
+            }
+            catch (FormatException)
+            {
+                return user.Password == rawPassword;
+            }
+        }
+
+        private async Task<bool> VerifyAndUpgradePasswordAsync(User user, string rawPassword)
+        {
+            if (string.IsNullOrEmpty(user.Password)) return false;
+
+            PasswordVerificationResult verificationResult;
+            try
+            {
+                verificationResult = passwordHasher.VerifyHashedPassword(user, user.Password, rawPassword);
             }
             catch (FormatException)
             {
@@ -66,29 +424,25 @@ namespace CRMReact.Server.Controllers
             }
 
             // Transparent upgrade for legacy plain text passwords (e.g. initial seeded admin)
-            if (verificationResult == PasswordVerificationResult.Failed && user.Password == request.Password)
+            if (verificationResult == PasswordVerificationResult.Failed && user.Password == rawPassword)
             {
-                user.Password = passwordHasher.HashPassword(user, request.Password);
+                user.Password = passwordHasher.HashPassword(user, rawPassword);
                 await UnitOfWork.Commit();
                 verificationResult = PasswordVerificationResult.Success;
             }
 
             if (verificationResult == PasswordVerificationResult.Failed)
             {
-                return Unauthorized("Invalid credentials");
+                return false;
             }
 
             if (verificationResult == PasswordVerificationResult.SuccessRehashNeeded)
             {
-                user.Password = passwordHasher.HashPassword(user, request.Password);
+                user.Password = passwordHasher.HashPassword(user, rawPassword);
                 await UnitOfWork.Commit();
             }
 
-            var userDto = Mapper.Map<UserDTO>(user);
-
-            await SignInUserAsync(user);
-
-            return Ok(userDto);
+            return true;
         }
 
         private async Task SignInUserAsync(User user)
@@ -173,12 +527,13 @@ namespace CRMReact.Server.Controllers
 
         [Authorize]
         [HttpGet("check-status")]
-        public IActionResult CheckAuthenticationStatus()
+        public async Task<IActionResult> CheckAuthenticationStatus()
         {
             var userClaims = User.Claims.Select(c => new { c.Type, c.Value });
             var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var emailClaim = User.FindFirstValue(ClaimTypes.Email);
             var roleClaim = User.FindFirstValue(ClaimTypes.Role) ?? "User";
+            var currentUser = await GetCurrentUserAsync();
 
             return Ok(new
             {
@@ -187,6 +542,7 @@ namespace CRMReact.Server.Controllers
                 Username = User.Identity?.Name,
                 Email = emailClaim,
                 Role = roleClaim,
+                TwoFactorEnabled = currentUser?.TwoFactorEnabled ?? false,
                 Claims = userClaims
             });
         }
@@ -207,14 +563,7 @@ namespace CRMReact.Server.Controllers
         [HttpPut("profile")]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
         {
-            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            User? user = null;
-            if (Guid.TryParse(userIdStr, out var userGuid))
-            {
-                user = await Repository.GetByIdAsync(userGuid);
-            }
-            user ??= Repository.FindByExpression(u => u.Name == User.Identity!.Name).FirstOrDefault();
-
+            var user = await GetCurrentUserAsync();
             if (user == null)
             {
                 return NotFound("Current user not found.");
@@ -254,32 +603,13 @@ namespace CRMReact.Server.Controllers
                 return BadRequest("New password must be at least 4 characters long.");
             }
 
-            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            User? user = null;
-            if (Guid.TryParse(userIdStr, out var userGuid))
-            {
-                user = await Repository.GetByIdAsync(userGuid);
-            }
-            user ??= Repository.FindByExpression(u => u.Name == User.Identity!.Name).FirstOrDefault();
-
+            var user = await GetCurrentUserAsync();
             if (user == null || string.IsNullOrEmpty(user.Password))
             {
                 return NotFound("Current user not found.");
             }
 
-            PasswordVerificationResult verification;
-            try
-            {
-                verification = passwordHasher.VerifyHashedPassword(user, user.Password, request.CurrentPassword);
-            }
-            catch (FormatException)
-            {
-                verification = user.Password == request.CurrentPassword
-                    ? PasswordVerificationResult.Success
-                    : PasswordVerificationResult.Failed;
-            }
-
-            if (verification == PasswordVerificationResult.Failed)
+            if (!VerifyPasswordOnly(user, request.CurrentPassword))
             {
                 return BadRequest("Current password is incorrect.");
             }
@@ -309,6 +639,7 @@ namespace CRMReact.Server.Controllers
                 ("Email", r => r.Email),
                 ("Role", r => r.Role),
                 ("Active", r => r.IsActive ? "Yes" : "No"),
+                ("TwoFactorEnabled", r => r.TwoFactorEnabled ? "Enabled" : "Disabled"),
                 ("CreatedAt", r => r.CreatedAt)
             );
             return File(bytes, "text/csv", $"users-{DateTime.UtcNow:yyyyMMdd}.csv");
@@ -321,6 +652,7 @@ namespace CRMReact.Server.Controllers
             Name = x.Name,
             Role = x.Role,
             IsActive = x.IsActive,
+            TwoFactorEnabled = x.TwoFactorEnabled,
             CreatedAt = x.CreatedAt,
             UpdatedAt = x.UpdatedAt,
             CreatedBy = x.CreatedBy

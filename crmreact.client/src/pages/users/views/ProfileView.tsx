@@ -2,16 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext.tsx';
 import { GetQuickMessageContext } from '../../../components/molecules/QuickMessage.tsx';
 import { getStatusBadgeClass } from '../../../utils/formatters.ts';
+import { TwoFactorSettings } from './TwoFactorSettings.tsx';
+import styles from './ProfileView.module.css';
 
 export function ProfileView() {
     const { auth, refreshAuth } = useAuth();
     const message = GetQuickMessageContext();
 
+    // Profile info state
     const [name, setName] = useState(auth.user || '');
     const [email, setEmail] = useState(auth.email || '');
     const [profileSaving, setProfileSaving] = useState(false);
     const [profileError, setProfileError] = useState('');
 
+    // Password change state
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -88,7 +92,7 @@ export function ProfileView() {
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem' }}>
+            <div className={styles.profileGrid}>
                 <div className="form-card" style={{ marginTop: 0, maxWidth: 'none' }}>
                     <div className="form-card-header">
                         <div>
@@ -182,6 +186,8 @@ export function ProfileView() {
                     </form>
                 </div>
             </div>
+
+            <TwoFactorSettings />
         </div>
     );
 }

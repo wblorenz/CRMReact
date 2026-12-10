@@ -26,6 +26,8 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<ITotpService, TotpService>();
 builder.Services.AddScoped<ICurrentUserProvider, HttpCurrentUserProvider>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")

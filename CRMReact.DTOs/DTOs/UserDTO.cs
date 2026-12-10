@@ -11,6 +11,7 @@ namespace CRMReact.DTOs.DTOs
         public string? Password { get; set; }
         public string Role { get; set; } = "User";
         public bool IsActive { get; set; } = true;
+        public bool TwoFactorEnabled { get; set; }
         public DateTime? CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public string? CreatedBy { get; set; }

@@ -6,6 +6,7 @@ export interface AuthState {
     user: string;
     email: string;
     role: string;
+    twoFactorEnabled?: boolean;
     isLoading: boolean;
 }
 
