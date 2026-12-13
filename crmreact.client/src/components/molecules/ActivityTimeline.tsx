@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { ACTIVITY_TYPES, formatDate, formatDateTime, isOverdue } from '../../utils/formatters.ts';
 import { GetQuickMessageContext } from './QuickMessage.tsx';
+import { GetPopupContext } from './Popup.tsx';
 import { useConfirmDialog } from './ConfirmDialog.tsx';
+import { ActivityEditModal } from './ActivityEditModal.tsx';
 import styles from './ActivityTimeline.module.css';
 
 export interface ActivityRecord {
@@ -45,12 +47,15 @@ const TYPE_ICONS: Record<string, string> = {
 export function ActivityTimeline({ accountId, contactId, ticketId, dealId, onCountChange }: ActivityTimelineProps) {
     const [items, setItems] = useState<ActivityRecord[]>([]);
     const [loading, setLoading] = useState(true);
+
     const [type, setType] = useState<string>('Note');
     const [subject, setSubject] = useState('');
     const [description, setDescription] = useState('');
     const [dueDate, setDueDate] = useState('');
     const [isSaving, setIsSaving] = useState(false);
+
     const showMsg = GetQuickMessageContext();
+    const dispatchPopup = GetPopupContext();
     const confirmDialog = useConfirmDialog();
 
     const loadActivities = useCallback(async () => {
@@ -95,7 +100,7 @@ export function ActivityTimeline({ accountId, contactId, ticketId, dealId, onCou
                     Subject: subject.trim(),
                     Description: description.trim() || null,
                     DueDate: dueDate || null,
-                    IsCompleted: type !== 'Task',
+                    IsCompleted: type !== 'Task' && !dueDate,
                     AccountId: accountId || null,
                     ContactId: contactId || null,
                     TicketId: ticketId || null,
@@ -114,6 +119,32 @@ export function ActivityTimeline({ accountId, contactId, ticketId, dealId, onCou
         } finally {
             setIsSaving(false);
         }
+    };
+
+    const openEditPopup = (item: ActivityRecord) => {
+        const popupId = crypto.randomUUID();
+        const closePopup = () => dispatchPopup({ id: popupId, type: 'remove' });
+
+        dispatchPopup({
+            id: popupId,
+            type: 'add',
+            title: `Edit ${item.type || 'Activity'}`,
+            content: (
+                <ActivityEditModal
+                    activity={item}
+                    accountId={accountId}
+                    contactId={contactId}
+                    ticketId={ticketId}
+                    dealId={dealId}
+                    onCancel={closePopup}
+                    onSaved={() => {
+                        closePopup();
+                        showMsg?.('Activity updated!');
+                        loadActivities();
+                    }}
+                />
+            )
+        });
     };
 
     const handleToggle = async (item: ActivityRecord) => {
@@ -203,8 +234,10 @@ export function ActivityTimeline({ accountId, contactId, ticketId, dealId, onCou
                 <div className={styles.timeline}>
                     {items.map((item) => {
                         const overdue = isOverdue(item.dueDate, item.isCompleted);
+                        const isStrikeCompleted = item.type === 'Task' && item.isCompleted;
+
                         return (
-                            <div key={item.id} className={`${styles.timelineItem} ${item.isCompleted ? styles.completed : ''}`}>
+                            <div key={item.id} className={`${styles.timelineItem} ${isStrikeCompleted ? styles.completed : ''}`}>
                                 <div className={styles.iconCol}>
                                     <span className={styles.typeIcon}>{TYPE_ICONS[item.type] || '•'}</span>
                                 </div>
@@ -218,17 +251,32 @@ export function ActivityTimeline({ accountId, contactId, ticketId, dealId, onCou
                                                     onChange={() => handleToggle(item)}
                                                 />
                                             </label>
-                                            <span className={styles.subject}>{item.subject}</span>
+                                            <span
+                                                className={`${styles.subject} ${styles.subjectClickable}`}
+                                                onClick={() => openEditPopup(item)}
+                                                title="Click to view or edit details"
+                                            >
+                                                {item.subject}
+                                            </span>
                                             <span className="record-badge">{item.type}</span>
                                             {overdue && <span className="status-badge badge-danger">Overdue</span>}
                                         </div>
-                                        <button
-                                            type="button"
-                                            className="action-btn-danger"
-                                            onClick={() => handleDelete(item)}
-                                        >
-                                            Delete
-                                        </button>
+                                        <div className={styles.itemActions}>
+                                            <button
+                                                type="button"
+                                                className={`btn-secondary ${styles.editBtn}`}
+                                                onClick={() => openEditPopup(item)}
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="action-btn-danger"
+                                                onClick={() => handleDelete(item)}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
                                     </div>
                                     {item.description && (
                                         <p className={styles.description}>{item.description}</p>

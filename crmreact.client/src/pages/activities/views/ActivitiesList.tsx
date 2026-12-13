@@ -231,7 +231,13 @@ export function ActivitiesList() {
                                                 </span>
                                             </td>
                                             <td>
-                                                <div style={{ fontWeight: 600, textDecoration: act.isCompleted ? 'line-through' : 'none', color: act.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)' }}>
+                                                <div
+                                                    style={{
+                                                        fontWeight: 600,
+                                                        textDecoration: act.type === 'Task' && act.isCompleted ? 'line-through' : 'none',
+                                                        color: act.type === 'Task' && act.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)'
+                                                    }}
+                                                >
                                                     {act.subject}
                                                 </div>
                                                 {act.description && (

@@ -158,3 +158,75 @@
     font-size: 0.75rem;
     color: var(--text-muted);
 }
+
+.itemActions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.editBtn {
+    padding: 0.35rem 0.65rem !important;
+    font-size: 0.75rem !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+.subjectClickable {
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+
+.subjectClickable:hover {
+    color: var(--primary);
+}
+
+.editModalForm {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    width: min(820px, 84vw);
+    max-width: 100%;
+}
+
+.editModalTopRow {
+    display: grid;
+    grid-template-columns: 1fr 190px;
+    gap: 0.85rem;
+}
+
+@media (max-width: 640px) {
+    .editModalTopRow {
+        grid-template-columns: 1fr;
+    }
+}
+
+.modalDescriptionInput {
+    min-height: 220px;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+.editFooter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.editCheckLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.editCheckLabel input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
