@@ -195,8 +195,13 @@
 }
 
 @media (max-width: 640px) {
+    .composerRow,
     .editModalTopRow {
         grid-template-columns: 1fr;
+    }
+
+    .editModalForm {
+        width: 100%;
     }
 }
 

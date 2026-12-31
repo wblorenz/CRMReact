@@ -103,7 +103,7 @@ export function EmailComposerModal({ contactId, accountId, dealId, onLogged, onC
     const mailtoHref = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
     return (
-        <div style={{ width: 'min(760px, 84vw)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ width: 'min(760px, 100%)', maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {loading ? (
                 <div className="empty-state">Loading templates...</div>
             ) : templates.length === 0 ? (

@@ -28,7 +28,7 @@
 
 .chartsGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 1.25rem;
 }
 
@@ -185,7 +185,7 @@
 /* Feeds Grid */
 .feedsGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     gap: 1.25rem;
 }
 
@@ -239,4 +239,15 @@
     font-size: 0.83rem;
     text-align: center;
     padding: 1.5rem 0.5rem;
+}
+
+@media (max-width: 640px) {
+    .metricsGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+    }
+
+    .panel {
+        padding: 0.95rem;
+    }
 }

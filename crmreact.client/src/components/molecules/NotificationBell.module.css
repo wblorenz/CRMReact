@@ -119,3 +119,14 @@
     color: var(--text-muted);
     font-size: 0.83rem;
 }
+
+@media (max-width: 640px) {
+    .dropdown {
+        position: fixed;
+        top: 62px;
+        left: 0.65rem;
+        right: 0.65rem;
+        width: auto;
+        max-width: none;
+    }
+}

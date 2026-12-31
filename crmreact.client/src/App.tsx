@@ -28,6 +28,7 @@ function App() {
     const [popups, dispatch] = useReducer(addPopup, []);
     const [quickMsg, setQuickMsg] = useState<string>('');
     const [searchOpen, setSearchOpen] = useState<boolean>(false);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
     const [theme, setTheme] = useState<'light' | 'dark'>(() => {
         if (typeof window !== 'undefined') {
@@ -96,11 +97,22 @@ function App() {
                 if (authStatus.isAuthenticated) {
                     setSearchOpen((prev) => !prev);
                 }
+            } else if (e.key === 'Escape' && mobileMenuOpen) {
+                setMobileMenuOpen(false);
             }
         };
         window.addEventListener('keydown', handleGlobalKeys);
         return () => window.removeEventListener('keydown', handleGlobalKeys);
-    }, [authStatus.isAuthenticated]);
+    }, [authStatus.isAuthenticated, mobileMenuOpen]);
+
+    useEffect(() => {
+        if (!mobileMenuOpen) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [mobileMenuOpen]);
 
     const handleLogoff = async () => {
         try {
@@ -140,18 +152,34 @@ function App() {
                     <QuickMessageContext.Provider value={setQuickMsg}>
                         <div className="crm-app-shell">
                             <header className="crm-header">
-                                <div className="crm-brand" style={{ cursor: 'pointer' }} onClick={() => navigate(APP_ROUTES.DASHBOARD)}>
-                                    <div className="crm-logo-icon">
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                                            <circle cx="9" cy="7" r="4"></circle>
-                                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-                                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                <div className="crm-header-left">
+                                    <button
+                                        type="button"
+                                        className="crm-mobile-menu-btn"
+                                        onClick={() => setMobileMenuOpen(true)}
+                                        aria-label="Open navigation menu"
+                                        aria-expanded={mobileMenuOpen}
+                                        title="Open navigation menu"
+                                    >
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                                            <line x1="3" y1="18" x2="21" y2="18"></line>
                                         </svg>
-                                    </div>
-                                    <div className="crm-brand-text">
-                                        <span className="crm-brand-title">Personal CRM</span>
-                                        <span className="crm-brand-subtitle">Workspace</span>
+                                    </button>
+                                    <div className="crm-brand" style={{ cursor: 'pointer' }} onClick={() => navigate(APP_ROUTES.DASHBOARD)}>
+                                        <div className="crm-logo-icon">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                                <circle cx="9" cy="7" r="4"></circle>
+                                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                            </svg>
+                                        </div>
+                                        <div className="crm-brand-text">
+                                            <span className="crm-brand-title">Personal CRM</span>
+                                            <span className="crm-brand-subtitle">Workspace</span>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -160,13 +188,14 @@ function App() {
                                     className="crm-search-trigger"
                                     onClick={() => setSearchOpen(true)}
                                     title="Quick Search (Ctrl+K)"
+                                    aria-label="Quick Search"
                                 >
                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                             <circle cx="11" cy="11" r="8"></circle>
                                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                                         </svg>
-                                        <span>Quick search...</span>
+                                        <span className="crm-search-label">Quick search...</span>
                                     </span>
                                     <kbd className="crm-search-kbd">Ctrl+K</kbd>
                                 </button>
@@ -181,7 +210,7 @@ function App() {
                                     >
                                         <div className="user-avatar">{getInitials(authStatus.user)}</div>
                                         <span className="user-name">{authStatus.user}</span>
-                                        <span className="record-badge" style={{ fontSize: '0.68rem', padding: '0.1rem 0.4rem' }}>{authStatus.role}</span>
+                                        <span className="record-badge crm-header-role-badge" style={{ fontSize: '0.68rem', padding: '0.1rem 0.4rem' }}>{authStatus.role}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -207,21 +236,21 @@ function App() {
                                                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 0 0 0 21 12.79z"></path>
                                             </svg>
                                         )}
-                                        <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+                                        <span className="crm-header-btn-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
                                     </button>
-                                    <button className="crm-logout-btn" onClick={handleLogoff} title="Sign Out">
+                                    <button className="crm-logout-btn" onClick={handleLogoff} title="Sign Out" aria-label="Sign Out">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                                             <polyline points="16 17 21 12 16 7"></polyline>
                                             <line x1="21" y1="12" x2="9" y2="12"></line>
                                         </svg>
-                                        <span>Sign out</span>
+                                        <span className="crm-header-btn-text">Sign out</span>
                                     </button>
                                 </div>
                             </header>
 
                             <main className="crm-main-layout">
-                                <Menu />
+                                <Menu mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} />
                                 <section className="crm-content-card">
                                     <AppRoutes />
                                 </section>

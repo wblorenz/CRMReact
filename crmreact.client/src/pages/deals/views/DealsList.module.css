@@ -169,3 +169,24 @@
     background: var(--primary) !important;
     color: var(--primary-foreground) !important;
 }
+
+@media (max-width: 768px) {
+    .summaryStrip {
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    }
+
+    .summaryValue {
+        font-size: 1.05rem;
+    }
+
+    .kanbanBoard {
+        grid-template-columns: repeat(6, minmax(260px, 82vw));
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .kanbanCol {
+        scroll-snap-align: start;
+        min-height: 280px;
+    }
+}

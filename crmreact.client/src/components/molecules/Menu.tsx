@@ -9,29 +9,63 @@ export class MenuItem {
     path?: string;
     view?: JSX.Element;
     icon?: React.ReactNode;
+    group?: string;
+}
+
+export interface MenuGroup {
+    id: string;
+    label: string;
+    items: MenuItem[];
 }
 
 export interface MenuProp {
     items?: MenuItem[];
+    groups?: MenuGroup[];
     selected?: string;
     onClickMenu?: (selected: MenuItem) => void;
     isCollapsed?: boolean;
     onToggleCollapse?: (collapsed: boolean) => void;
+    mobileOpen?: boolean;
+    onMobileClose?: () => void;
 }
 
-const defaultMenuItems: MenuItem[] = [
-    { description: 'Dashboard', location: 'dashboard', path: APP_ROUTES.DASHBOARD },
-    { description: 'Calendar', location: 'calendar', path: APP_ROUTES.CALENDAR },
-    { description: 'Accounts', location: 'accounts', path: APP_ROUTES.ACCOUNTS },
-    { description: 'Contacts', location: 'contacts', path: APP_ROUTES.CONTACTS },
-    { description: 'Deals', location: 'deals', path: APP_ROUTES.DEALS },
-    { description: 'Products', location: 'products', path: APP_ROUTES.PRODUCTS },
-    { description: 'Tickets', location: 'tickets', path: APP_ROUTES.TICKETS },
-    { description: 'Activities', location: 'activities', path: APP_ROUTES.ACTIVITIES },
-    { description: 'Email Templates', location: 'email-templates', path: APP_ROUTES.EMAIL_TEMPLATES },
-    { description: 'Automations', location: 'automations', path: APP_ROUTES.AUTOMATIONS },
-    { description: 'Data Tools', location: 'data-tools', path: APP_ROUTES.DATA_TOOLS },
-    { description: 'Team & Users', location: 'users', path: APP_ROUTES.USERS },
+const defaultMenuGroups: MenuGroup[] = [
+    {
+        id: 'workspace',
+        label: 'Workspace',
+        items: [
+            { description: 'Dashboard', location: 'dashboard', path: APP_ROUTES.DASHBOARD },
+            { description: 'Calendar', location: 'calendar', path: APP_ROUTES.CALENDAR },
+            { description: 'Activities', location: 'activities', path: APP_ROUTES.ACTIVITIES },
+        ],
+    },
+    {
+        id: 'sales-crm',
+        label: 'Sales & CRM',
+        items: [
+            { description: 'Accounts', location: 'accounts', path: APP_ROUTES.ACCOUNTS },
+            { description: 'Contacts', location: 'contacts', path: APP_ROUTES.CONTACTS },
+            { description: 'Deals', location: 'deals', path: APP_ROUTES.DEALS },
+            { description: 'Products', location: 'products', path: APP_ROUTES.PRODUCTS },
+        ],
+    },
+    {
+        id: 'support-outreach',
+        label: 'Support & Outreach',
+        items: [
+            { description: 'Tickets', location: 'tickets', path: APP_ROUTES.TICKETS },
+            { description: 'Email Templates', location: 'email-templates', path: APP_ROUTES.EMAIL_TEMPLATES },
+        ],
+    },
+    {
+        id: 'operations-admin',
+        label: 'Operations & Admin',
+        items: [
+            { description: 'Automations', location: 'automations', path: APP_ROUTES.AUTOMATIONS },
+            { description: 'Data Tools', location: 'data-tools', path: APP_ROUTES.DATA_TOOLS },
+            { description: 'Team & Users', location: 'users', path: APP_ROUTES.USERS },
+        ],
+    },
 ];
 
 const getMenuIcon = (location: string) => {
@@ -141,9 +175,12 @@ export function Menu(prop: MenuProp) {
     const currentPath = location.pathname.toLowerCase();
 
     const [collapsedInternal, setCollapsedInternal] = useState<boolean>(() => {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('crm_menu_collapsed');
-            return saved === 'true';
+        try {
+            if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+                return window.localStorage.getItem('crm_menu_collapsed') === 'true';
+            }
+        } catch {
+            // ignore storage errors in restricted environments
         }
         return false;
     });
@@ -154,7 +191,9 @@ export function Menu(prop: MenuProp) {
         const nextState = !isCollapsed;
         setCollapsedInternal(nextState);
         try {
-            localStorage.setItem('crm_menu_collapsed', String(nextState));
+            if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
+                window.localStorage.setItem('crm_menu_collapsed', String(nextState));
+            }
         } catch {
             // ignore localStorage quota errors
         }
@@ -163,7 +202,10 @@ export function Menu(prop: MenuProp) {
         }
     };
 
-    const items = prop.items ?? defaultMenuItems;
+    const resolvedGroups: MenuGroup[] = prop.groups
+        ?? (prop.items
+            ? [{ id: 'custom', label: '', items: prop.items }]
+            : defaultMenuGroups);
 
     const isItemActive = (item: MenuItem) => {
         if (prop.selected) {
@@ -187,58 +229,93 @@ export function Menu(prop: MenuProp) {
         if (prop.onClickMenu) {
             prop.onClickMenu(item);
         }
+        if (prop.onMobileClose) {
+            prop.onMobileClose();
+        }
     };
 
     return (
-        <aside
-            className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ''}`}
-            aria-label="Main Navigation"
-        >
-            <div className={styles.header}>
-                <span className={styles.sectionLabel}>MAIN MENU</span>
-                <button
-                    type="button"
-                    className={styles.toggleBtn}
-                    onClick={handleToggle}
-                    title={isCollapsed ? "Show main menu" : "Hide main menu"}
-                    aria-label={isCollapsed ? "Show main menu" : "Hide main menu"}
-                    aria-expanded={!isCollapsed}
-                >
-                    {isCollapsed ? (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-                            <line x1="9" y1="3" x2="9" y2="21" />
-                            <path d="m13 9 3 3-3 3" />
-                        </svg>
-                    ) : (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-                            <line x1="9" y1="3" x2="9" y2="21" />
-                            <path d="m15 9-3 3 3 3" />
-                        </svg>
-                    )}
-                </button>
-            </div>
-            <ul className={styles.navList}>
-                {items.map(item => {
-                    const isActive = isItemActive(item);
-                    return (
-                        <li
-                            key={item.location}
-                            className={`${styles.navItem} ${isActive ? styles.active : ''}`}
-                            onClick={() => handleItemClick(item)}
-                            title={isCollapsed ? item.description : undefined}
+        <>
+            {prop.mobileOpen && (
+                <div
+                    className={styles.mobileBackdrop}
+                    onClick={prop.onMobileClose}
+                    aria-hidden="true"
+                />
+            )}
+            <aside
+                className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ''} ${prop.mobileOpen ? styles.mobileOpen : ''}`}
+                aria-label="Main Navigation"
+            >
+                <div className={styles.header}>
+                    <span className={styles.sectionLabel}>MAIN MENU</span>
+                    <button
+                        type="button"
+                        className={styles.toggleBtn}
+                        onClick={handleToggle}
+                        title={isCollapsed ? "Show main menu" : "Hide main menu"}
+                        aria-label={isCollapsed ? "Show main menu" : "Hide main menu"}
+                        aria-expanded={!isCollapsed}
+                    >
+                        {isCollapsed ? (
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                                <line x1="9" y1="3" x2="9" y2="21" />
+                                <path d="m13 9 3 3-3 3" />
+                            </svg>
+                        ) : (
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                                <line x1="9" y1="3" x2="9" y2="21" />
+                                <path d="m15 9-3 3 3 3" />
+                            </svg>
+                        )}
+                    </button>
+                    {prop.onMobileClose && (
+                        <button
+                            type="button"
+                            className={styles.mobileCloseBtn}
+                            onClick={prop.onMobileClose}
+                            title="Close navigation menu"
+                            aria-label="Close navigation menu"
                         >
-                            <span className={styles.iconWrapper}>
-                                {item.icon ?? getMenuIcon(item.location)}
-                            </span>
-                            <span className={styles.label}>{item.description}</span>
-                            {isActive && <span className={styles.activeIndicator} />}
-                        </li>
-                    );
-                })}
-            </ul>
-        </aside>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    )}
+                </div>
+                <div className={styles.navGroups}>
+                    {resolvedGroups.map((group) => (
+                        <div key={group.id} className={styles.navGroup} role="group" aria-label={group.label || undefined}>
+                            {group.label && (
+                                <span className={styles.groupLabel}>{group.label}</span>
+                            )}
+                            <ul className={styles.navList}>
+                                {group.items.map(item => {
+                                    const isActive = isItemActive(item);
+                                    return (
+                                        <li
+                                            key={item.location}
+                                            className={`${styles.navItem} ${isActive ? styles.active : ''}`}
+                                            onClick={() => handleItemClick(item)}
+                                            title={isCollapsed ? `${group.label ? `${group.label} · ` : ''}${item.description}` : undefined}
+                                        >
+                                            <span className={styles.iconWrapper}>
+                                                {item.icon ?? getMenuIcon(item.location)}
+                                            </span>
+                                            <span className={styles.label}>{item.description}</span>
+                                            {isActive && <span className={styles.activeIndicator} />}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    ))}
+                </div>
+            </aside>
+        </>
     );
 }
 

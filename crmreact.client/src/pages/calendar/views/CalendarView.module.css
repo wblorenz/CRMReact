@@ -11,6 +11,17 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.calendarScroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.calendarInner {
+    min-width: 680px;
 }
 
 .monthTitle {
@@ -132,4 +143,15 @@
     background: var(--danger-subtle);
     color: var(--danger-text);
     border-color: hsla(350, 75%, 55%, 0.3);
+}
+
+@media (max-width: 768px) {
+    .monthTitle {
+        min-width: auto;
+        font-size: 0.95rem;
+    }
+
+    .cell {
+        min-height: 92px;
+    }
 }

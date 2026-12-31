@@ -152,3 +152,21 @@
     font-size: 0.75rem;
     color: var(--text-muted);
 }
+
+@media (max-width: 640px) {
+    .overlay {
+        padding-top: 1rem;
+    }
+
+    .palette {
+        margin: 0 0.5rem;
+    }
+
+    .resultsBody {
+        max-height: 68dvh;
+    }
+
+    .footer {
+        display: none;
+    }
+}

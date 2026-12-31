@@ -4,8 +4,9 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
     padding: 1.5rem;
-    min-width: 220px;
-    flex: 1 1 220px;
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 200px;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -25,6 +26,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
 }
 
 .cardTitle {
@@ -33,11 +35,13 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-muted);
+    min-width: 0;
 }
 
 .cardIcon {
     width: 36px;
     height: 36px;
+    flex-shrink: 0;
     border-radius: var(--radius-md);
     display: flex;
     align-items: center;
@@ -92,4 +96,36 @@
 
 .clickable:hover {
     border-color: var(--primary);
+}
+
+@media (max-width: 640px) {
+    .card {
+        padding: 0.9rem;
+        gap: 0.35rem;
+        border-radius: var(--radius-md);
+    }
+
+    .cardTitle {
+        font-size: 0.66rem;
+        letter-spacing: 0.04em;
+    }
+
+    .cardIcon {
+        width: 28px;
+        height: 28px;
+    }
+
+    .cardIcon svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    .cardValue {
+        font-size: 1.4rem;
+        overflow-wrap: anywhere;
+    }
+
+    .cardSubtitle {
+        font-size: 0.72rem;
+    }
 }

@@ -178,52 +178,54 @@ export function CalendarView() {
                     <span>Loading calendar...</span>
                 </div>
             ) : (
-                <>
-                    <div className={styles.gridHeader}>
-                        {WEEKDAYS.map((d) => (
-                            <div key={d} className={styles.dayHeader}>{d}</div>
-                        ))}
+                <div className={styles.calendarScroll}>
+                    <div className={styles.calendarInner}>
+                        <div className={styles.gridHeader}>
+                            {WEEKDAYS.map((d) => (
+                                <div key={d} className={styles.dayHeader}>{d}</div>
+                            ))}
+                        </div>
+                        <div className={styles.grid}>
+                            {days.map((d) => {
+                                const key = dateKey(d);
+                                const isToday = key === todayStr;
+                                const isOtherMonth = mode === 'month' && d.getMonth() !== anchorDate.getMonth();
+                                const dayEvents = eventsByDay.get(key) || [];
+                                return (
+                                    <div
+                                        key={key}
+                                        className={`${styles.cell} ${mode === 'week' ? styles.cellWeek : ''} ${isOtherMonth ? styles.cellMuted : ''} ${isToday ? styles.cellToday : ''}`}
+                                    >
+                                        <span className={`${styles.dayNum} ${isToday ? styles.dayNumToday : ''}`}>
+                                            {d.getDate()}
+                                        </span>
+                                        {dayEvents.map((ev) => {
+                                            const kindClass = ev.isOverdue
+                                                ? styles.eventOverdue
+                                                : ev.kind === 'Ticket'
+                                                    ? styles.kindTicket
+                                                    : ev.kind === 'Deal'
+                                                        ? styles.kindDeal
+                                                        : styles.kindActivity;
+                                            return (
+                                                <button
+                                                    key={`${ev.kind}-${ev.id}`}
+                                                    type="button"
+                                                    className={`${styles.eventPill} ${kindClass}`}
+                                                    onClick={() => navigate(ev.route)}
+                                                    title={`${ev.subType}: ${ev.title}${ev.subtitle ? ` (${ev.subtitle})` : ''}`}
+                                                >
+                                                    {ev.kind === 'Deal' ? '💰 ' : ev.kind === 'Ticket' ? '🎫 ' : '📅 '}
+                                                    {ev.title}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
-                    <div className={styles.grid}>
-                        {days.map((d) => {
-                            const key = dateKey(d);
-                            const isToday = key === todayStr;
-                            const isOtherMonth = mode === 'month' && d.getMonth() !== anchorDate.getMonth();
-                            const dayEvents = eventsByDay.get(key) || [];
-                            return (
-                                <div
-                                    key={key}
-                                    className={`${styles.cell} ${mode === 'week' ? styles.cellWeek : ''} ${isOtherMonth ? styles.cellMuted : ''} ${isToday ? styles.cellToday : ''}`}
-                                >
-                                    <span className={`${styles.dayNum} ${isToday ? styles.dayNumToday : ''}`}>
-                                        {d.getDate()}
-                                    </span>
-                                    {dayEvents.map((ev) => {
-                                        const kindClass = ev.isOverdue
-                                            ? styles.eventOverdue
-                                            : ev.kind === 'Ticket'
-                                                ? styles.kindTicket
-                                                : ev.kind === 'Deal'
-                                                    ? styles.kindDeal
-                                                    : styles.kindActivity;
-                                        return (
-                                            <button
-                                                key={`${ev.kind}-${ev.id}`}
-                                                type="button"
-                                                className={`${styles.eventPill} ${kindClass}`}
-                                                onClick={() => navigate(ev.route)}
-                                                title={`${ev.subType}: ${ev.title}${ev.subtitle ? ` (${ev.subtitle})` : ''}`}
-                                            >
-                                                {ev.kind === 'Deal' ? '💰 ' : ev.kind === 'Ticket' ? '🎫 ' : '📅 '}
-                                                {ev.title}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </>
+                </div>
             )}
         </div>
     );

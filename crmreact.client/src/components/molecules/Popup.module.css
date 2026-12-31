@@ -104,3 +104,27 @@
         transform: translateY(0) scale(1);
     }
 }
+
+@media (max-width: 640px) {
+    .overlayContainer {
+        padding: 0.5rem;
+        align-items: flex-end;
+    }
+
+    .dialog {
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        max-height: 92dvh;
+        border-radius: var(--radius-lg);
+    }
+
+    .header {
+        padding: 0.9rem 1rem;
+    }
+
+    .body {
+        padding: 1rem;
+        max-height: calc(92dvh - 60px);
+    }
+}
