@@ -41,6 +41,16 @@ namespace CRMReact.Server.Services
 
         private static string Escape(string value)
         {
+            if (!string.IsNullOrEmpty(value))
+            {
+                char first = value[0];
+                if ((first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r')
+                    && !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+                {
+                    value = "'" + value;
+                }
+            }
+
             if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
             {
                 return $"\"{value.Replace("\"", "\"\"")}\"";

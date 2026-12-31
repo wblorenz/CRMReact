@@ -1,8 +1,11 @@
 using CRMReact.Data;
+using CRMReact.Domain.Automations.Entities;
 using CRMReact.Domain.Base.Interfaces;
+using CRMReact.Domain.EmailTemplates.Entities;
 using CRMReact.Domain.Users.Entities;
 using CRMReact.DTOs.Interfaces;
 using CRMReact.Server.Handlers;
+using CRMReact.Server.Hubs;
 using CRMReact.Server.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
@@ -37,10 +40,13 @@ if (!string.IsNullOrWhiteSpace(keyPath))
 }
 
 builder.Services.AddSingleton<ITotpService, TotpService>();
+builder.Services.AddSignalR();
 builder.Services.AddScoped<ICurrentUserProvider, HttpCurrentUserProvider>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
 builder.Services.AddScoped<IDealService, DealService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IAutomationEngine, AutomationEngine>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Data Source=database/database.db";
@@ -102,6 +108,56 @@ if (autoMigrate)
     {
         var context = services.GetRequiredService<CRMContext>();
         context.Database.Migrate();
+
+        // Seed helpful default automation rules and email templates on first run
+        var uow = services.GetRequiredService<IUnitOfWork>();
+        bool seeded = false;
+        if (!uow.AutomationRules.FindByExpression(r => true).Any())
+        {
+            uow.AutomationRules.Add(new AutomationRule
+            {
+                Id = Guid.NewGuid(),
+                Name = "Upgrade Account on Deal Won",
+                Description = "Automatically change linked Account status to Customer when a Deal is won.",
+                IsActive = true,
+                TriggerType = "DealWon",
+                ActionType = "SetAccountCustomer"
+            });
+            uow.AutomationRules.Add(new AutomationRule
+            {
+                Id = Guid.NewGuid(),
+                Name = "24h SLA on Urgent Tickets",
+                Description = "Automatically set a 24-hour SLA due date when an Urgent ticket is opened.",
+                IsActive = true,
+                TriggerType = "TicketUrgentCreated",
+                ActionType = "SetTicketSla24h"
+            });
+            seeded = true;
+        }
+        if (!uow.EmailTemplates.FindByExpression(t => true).Any())
+        {
+            uow.EmailTemplates.Add(new EmailTemplate
+            {
+                Id = Guid.NewGuid(),
+                Name = "Deal Proposal Follow-Up",
+                Category = "Sales",
+                Subject = "Following up on {{deal.title}} for {{account.name}}",
+                Body = "Hi {{contact.name}},\n\nI wanted to follow up on our proposal for {{deal.title}} ({{deal.value}}). Let me know if you have any questions or would like to schedule a quick call.\n\nBest regards,\n{{user.name}}"
+            });
+            uow.EmailTemplates.Add(new EmailTemplate
+            {
+                Id = Guid.NewGuid(),
+                Name = "Welcome New Customer",
+                Category = "Onboarding",
+                Subject = "Welcome to {{account.name}} — Next Steps",
+                Body = "Hi {{contact.name}},\n\nThank you for partnering with us! We're excited to get {{account.name}} onboarded smoothly. Please reply with a good time for our kickoff call.\n\nWarmly,\n{{user.name}}"
+            });
+            seeded = true;
+        }
+        if (seeded)
+        {
+            await uow.Commit();
+        }
     }
     catch (Exception ex)
     {
@@ -128,6 +184,7 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "healthy" })).AllowAnonym
 
 // Default-deny for all API controllers unless explicitly marked [AllowAnonymous]
 app.MapControllers().RequireAuthorization();
+app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 
 app.MapFallbackToFile("/index.html").AllowAnonymous();
 

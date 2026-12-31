@@ -13,9 +13,30 @@ namespace CRMReact.Server.Controllers
     [ApiController]
     public class AccountController : AppController<Account, AccountDTO>
     {
-        public AccountController(IUnitOfWork unitOfWork, IMapper mapper) : base(unitOfWork, unitOfWork.Accounts, mapper)
+        private readonly IAutomationEngine? _automationEngine;
+
+        public AccountController(IUnitOfWork unitOfWork, IMapper mapper, IAutomationEngine? automationEngine = null) : base(unitOfWork, unitOfWork.Accounts, mapper)
         {
             this.UnitOfWork = unitOfWork;
+            _automationEngine = automationEngine;
+        }
+
+        public override async Task<ActionResult> Insert([FromBody] AccountDTO dto, CancellationToken cancellationToken = default)
+        {
+            var account = Mapper.Map<Account>(dto, x =>
+            {
+                x.Items[DTOConfiguration.ContextKey] = this.UnitOfWork;
+            });
+            Repository.Add(account);
+            await UnitOfWork.Commit();
+
+            if (_automationEngine != null)
+            {
+                await _automationEngine.OnAccountCreatedAsync(account, cancellationToken);
+            }
+
+            var createdDto = await Repository.FindByExpression(x => x.Id == account.Id).AsNoTrackingSafe().Select(SelectExpression).FirstOrDefaultSafeAsync(cancellationToken);
+            return Ok(createdDto ?? Mapper.Map<AccountDTO>(account));
         }
 
         protected override Expression<Func<Account, AccountDTO>> SelectExpression => (x) => new AccountDTO

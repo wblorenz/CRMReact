@@ -9,6 +9,7 @@ namespace CRMReact.DTOs.DTOs
         public required string Title { get; set; }
         public string Stage { get; set; } = "Lead";
         public decimal Value { get; set; }
+        public string Currency { get; set; } = "USD";
         public int Probability { get; set; } = 20;
         public DateTime? ExpectedCloseDate { get; set; }
         public string? AccountId { get; set; }

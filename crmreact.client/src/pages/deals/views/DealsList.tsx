@@ -9,6 +9,7 @@ import {
     DEAL_STAGES,
     downloadCsv,
     formatCurrency,
+    formatMultiCurrencyTotals,
     formatDate,
     getStatusBadgeClass
 } from '../../../utils/formatters.ts';
@@ -97,7 +98,7 @@ export function DealsList() {
     const removeDeal = (deal: Deal) => {
         confirmDialog({
             title: 'Delete Deal',
-            message: `Are you sure you want to delete "${deal.title}" (${formatCurrency(deal.value)})?`,
+            message: `Are you sure you want to delete "${deal.title}" (${formatCurrency(deal.value, deal.currency)})?`,
             confirmLabel: 'Delete Deal',
             variant: 'danger',
             onConfirm: async () => {
@@ -141,9 +142,12 @@ export function DealsList() {
     };
 
     const activeDeals = (deals || []).filter((d) => d.stage !== 'Won' && d.stage !== 'Lost');
-    const totalPipeline = activeDeals.reduce((sum, d) => sum + (d.value || 0), 0);
-    const weightedPipeline = activeDeals.reduce((sum, d) => sum + (d.value || 0) * ((d.probability || 0) / 100), 0);
-    const wonValue = (deals || []).filter((d) => d.stage === 'Won').reduce((sum, d) => sum + (d.value || 0), 0);
+    const wonDeals = (deals || []).filter((d) => d.stage === 'Won');
+    const totalPipelineDisplay = formatMultiCurrencyTotals(activeDeals);
+    const weightedPipelineDisplay = formatMultiCurrencyTotals(
+        activeDeals.map((d) => ({ value: (d.value || 0) * ((d.probability || 0) / 100), currency: d.currency }))
+    );
+    const wonValueDisplay = formatMultiCurrencyTotals(wonDeals);
 
     const sortIcon = (col: string) => sortBy === col ? (sortDir === 'asc' ? '▲' : '▼') : '';
 
@@ -185,15 +189,15 @@ export function DealsList() {
             <div className={styles.summaryStrip}>
                 <div className={styles.summaryBox}>
                     <span className={styles.summaryLabel}>Active Pipeline</span>
-                    <span className={styles.summaryValue}>{formatCurrency(totalPipeline)}</span>
+                    <span className={styles.summaryValue}>{totalPipelineDisplay}</span>
                 </div>
                 <div className={styles.summaryBox}>
                     <span className={styles.summaryLabel}>Weighted Forecast</span>
-                    <span className={styles.summaryValue}>{formatCurrency(weightedPipeline)}</span>
+                    <span className={styles.summaryValue}>{weightedPipelineDisplay}</span>
                 </div>
                 <div className={styles.summaryBox}>
                     <span className={styles.summaryLabel}>Won Revenue</span>
-                    <span className={styles.summaryValue} style={{ color: 'var(--success-text)' }}>{formatCurrency(wonValue)}</span>
+                    <span className={styles.summaryValue} style={{ color: 'var(--success-text)' }}>{wonValueDisplay}</span>
                 </div>
             </div>
 
@@ -245,7 +249,7 @@ export function DealsList() {
                 <div className={styles.kanbanBoard}>
                     {DEAL_STAGES.map((stage) => {
                         const colDeals = deals.filter((d) => d.stage === stage);
-                        const colTotal = colDeals.reduce((sum, d) => sum + (d.value || 0), 0);
+                        const colTotalDisplay = formatMultiCurrencyTotals(colDeals);
                         return (
                             <div
                                 key={stage}
@@ -262,7 +266,7 @@ export function DealsList() {
                                         <span className={styles.kanbanColTitle}>{stage}</span>
                                         <span className="record-badge">{colDeals.length}</span>
                                     </div>
-                                    <span className={styles.kanbanColTotal}>{formatCurrency(colTotal)}</span>
+                                    <span className={styles.kanbanColTotal}>{colTotalDisplay}</span>
                                 </div>
                                 <div className={styles.kanbanColBody}>
                                     {colDeals.length === 0 ? (
@@ -284,7 +288,7 @@ export function DealsList() {
                                                     {deal.title}
                                                 </div>
                                                 <div className={styles.dealValueRow}>
-                                                    <span className={styles.dealValue}>{formatCurrency(deal.value)}</span>
+                                                    <span className={styles.dealValue}>{formatCurrency(deal.value, deal.currency)}</span>
                                                     <span className="record-badge">{deal.probability}%</span>
                                                 </div>
                                                 <div className={styles.dealMeta}>
@@ -354,7 +358,7 @@ export function DealsList() {
                                     <tr key={deal.id} className="recordList" onClick={() => navigate(`/deals/${deal.id}`)}>
                                         <td style={{ fontWeight: 600 }}>{deal.title}</td>
                                         <td><span className={`status-badge ${getStatusBadgeClass(deal.stage)}`}>{deal.stage}</span></td>
-                                        <td style={{ fontWeight: 700 }}>{formatCurrency(deal.value)}</td>
+                                        <td style={{ fontWeight: 700 }}>{formatCurrency(deal.value, deal.currency)}</td>
                                         <td>{deal.probability}%</td>
                                         <td>{deal.accountName || '—'}</td>
                                         <td>{deal.ownerName || '—'}</td>

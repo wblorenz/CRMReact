@@ -9,16 +9,22 @@ Default credentials: **`admin`** / **`admin`**
 ## Features
 
 - **Actionable Dashboard & Analytics**: Clickable KPI cards (Active Pipeline, Weighted Forecast, Won Revenue, Open Tickets, Overdue Tasks, Accounts, Contacts), 6-month Tickets Trend chart, Pipeline by Stage funnel, Tickets by Priority breakdown, Open Tickets list, one-click Task completion, and Recent Activity feed.
-- **Deals / Sales Pipeline**: Toggle between a drag-and-drop **Kanban Board** (`Lead` → `Qualified` → `Proposal` → `Negotiation` → `Won` / `Lost`) and **Table View**, with monetary currency input (always displaying cents), probability forecasting, and expected close dates.
-- **360° Record Views**:
-  - **Accounts**: Company profile (Industry, Status, Website, Phone, Address, Owner, Notes) with linked **Contacts**, **Deals**, **Tickets**, and **Activity Timeline** tabs.
-  - **Contacts**: Contact details (Job Title, Buying Role, Email, Phone, Tags, Notes, Account lookup) with linked **Tickets**, **Deals**, and **Activity Timeline** tabs.
-- **Full Ticket Lifecycle**: Track support issues with explicit **Status** (`Open`, `In Progress`, `Waiting`, `Resolved`, `Closed`), **Priority** (`Low`, `Medium`, `High`, `Urgent`), **Category**, **Tags**, **SLA Due Date** (with overdue indicators), **Assigned Agent**, an interactive **Comments Thread** (supporting team-only internal notes), and **Activity Timeline**.
-- **Activities & Follow-Up Tasks**: Log calls, emails, meetings, notes, and tasks directly on records or manage them centrally with one-click completion toggles and overdue filters.
+- **Deals / Sales Pipeline, Multi-Currency & Quotes**: Toggle between a drag-and-drop **Kanban Board** (`Lead` → `Qualified` → `Proposal` → `Negotiation` → `Won` / `Lost`) and **Table View**, with multi-currency support (`USD`, `BRL`, `EUR`, `GBP`, `CAD`), monetary currency input (always displaying cents), probability forecasting, expected close dates, **Products Catalog & Deal Line Items** (auto-recalculating deal value), and **Printable / PDF Sales Quotes**.
+- **Calendar View & `.ics` Export**: Interactive Month and Week calendar aggregating Activity due dates, Ticket SLAs, and Deal close dates with one-click RFC 5545 `.ics` calendar feed download.
+- **360° Record Views, File Attachments & Field-Level Audit History**:
+  - **Accounts**: Company profile (Industry, Status, Website, Phone, Address, Owner, Notes) with linked **Contacts**, **Deals**, **Tickets**, **Activity Timeline**, **Files**, and **History** tabs.
+  - **Contacts**: Contact details (Job Title, Buying Role, Email, Phone, Tags, Notes, Account lookup) with **Email Template Composer**, linked **Tickets**, **Deals**, **Activity Timeline**, **Files**, and **History** tabs.
+  - **File Attachments**: Upload, preview, download, and delete attachments on Accounts, Contacts, Deals, and Tickets (persisted in a dedicated uploads directory / Docker volume).
+  - **Field-Level Audit History**: Automatic property-diff audit trail captured in `CRMContext` on every create/update/delete (redacting sensitive secrets) and rendered in the **History** tab on records.
+- **Full Ticket Lifecycle & Real-Time Notifications (SignalR)**: Track support issues with explicit **Status** (`Open`, `In Progress`, `Waiting`, `Resolved`, `Closed`), **Priority** (`Low`, `Medium`, `High`, `Urgent`), **Category**, **Tags**, **SLA Due Date** (with overdue indicators), **Assigned Agent**, an interactive **Comments Thread** (supporting team-only internal notes and **`@username` mentions**), **Files**, **History**, and **Activity Timeline**. Live SignalR notifications (`/hubs/notifications`) power the header **Notification Bell** for ticket assignments, `@mentions`, and won deals.
+- **Email Templates & Merge Fields**: Reusable email templates with dynamic merge tokens (`{{contact.name}}`, `{{account.name}}`, `{{deal.title}}`, `{{deal.value}}`, etc.), live preview, copy/mailto launch, and one-click logging to the Activity Timeline.
+- **Lightweight Automation Rules**: Configurable trigger-to-action rules (`DealWon`, `TicketUrgentCreated`, `AccountCreated` → `SetAccountCustomer`, `CreateFollowUpTask`, `SetTicketSla24h`, `SendNotification`) with enable/disable toggles and default starter rules.
+- **Data Tools (CSV Import Wizard & Duplicate Detection/Merge)**: Guided CSV import for Accounts, Contacts, and Deals with column mapping, live preview, and duplicate skipping, plus automated duplicate detection and safe record merging that preserves all linked records.
+- **Activities & Follow-Up Tasks**: Log calls, emails, meetings, notes, and tasks directly on records (with full modal editing) or manage them centrally with one-click completion toggles and overdue filters.
 - **Global Quick Search (`Ctrl+K`)**: Command palette in the header to jump straight to any Account, Contact, Deal, Ticket, Activity, or quick-create action from anywhere in the app.
-- **Team, Roles, 2FA (TOTP) & Profile Management**: Cookie-based authentication with salted password hashing (`IPasswordHasher<User>`), RFC 6238 **TOTP Two-Factor Authentication** (scannable QR codes, manual secret keys, DataProtection-encrypted secrets, replay protection, and 8 single-use hashed recovery codes), a **Team & Users** screen with roles (`Admin`, `Sales`, `Support`, `User`) and 2FA/active status badges, plus a **My Profile** page to manage profile info, passwords, and 2FA.
+- **Strict RBAC, 2FA (TOTP), Admin 2FA Reset & Login History**: Cookie-based authentication with salted password hashing (`IPasswordHasher<User>`), `[Authorize(Roles = "Admin")]` enforcement on user administration, RFC 6238 **TOTP Two-Factor Authentication** (scannable QR codes, manual secret keys, DataProtection-encrypted secrets, replay protection, and 8 single-use hashed recovery codes), Admin **Reset User 2FA**, and a **Login History** audit log on **My Profile**.
 - **Productivity & UX**: Server-side filtering, column sorting, pagination, **CSV export** across all entities, modal confirmation dialogs, toast notifications, collapsible sidebar, and Light/Dark theme toggle.
-- **Automatic Auditing**: `CreatedAt`, `UpdatedAt`, and `CreatedBy` are populated automatically on every entity via `CRMContext`.
+- **Automatic Auditing**: `CreatedAt`, `UpdatedAt`, `CreatedBy`, and field-level `AuditLog` entries are populated automatically via `CRMContext`.
 
 ---
 
@@ -28,7 +34,7 @@ Default credentials: **`admin`** / **`admin`**
 | :--- | :--- |
 | `CRMReact.AppHost` | .NET Aspire 17 orchestrator for running the application locally with telemetry and dashboard. |
 | `CRMReact.Server` | ASP.NET Core 11 Web API (`/api/[controller]`) serving REST endpoints and, in production, the bundled React SPA. |
-| `CRMReact.Domain` | Core entities (`Account`, `Contact`, `Deal`, `Ticket`, `TicketComment`, `Activity`, `User`), interfaces, and domain validation. |
+| `CRMReact.Domain` | Core entities (`Account`, `Contact`, `Deal`, `DealLineItem`, `Product`, `Ticket`, `TicketComment`, `Activity`, `Attachment`, `AuditLog`, `EmailTemplate`, `Notification`, `AutomationRule`, `User`, `LoginHistory`), interfaces, and domain validation. |
 | `CRMReact.Data` | EF Core 11 `CRMContext`, SQLite migrations, repositories, and `UnitOfWork`. |
 | `CRMReact.DTOs` | Data Transfer Objects and AutoMapper 17 profiles. |
 | `CRMReact.ServiceDefaults` | Shared OpenTelemetry, health checks, resilience, and service discovery defaults. |
@@ -111,6 +117,9 @@ Settings in `CRMReact.Server/appsettings.json` (overrideable via environment var
   },
   "DataProtection": {
     "KeyPath": ""
+  },
+  "Storage": {
+    "UploadsPath": "uploads"
   }
 }
 ```

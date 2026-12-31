@@ -17,12 +17,14 @@ namespace CRMReact.DTOs.Mappings
                 .ForMember(x => x.Contact, y => y.Ignore())
                 .ForMember(x => x.OwnerId, y => y.Ignore())
                 .ForMember(x => x.Owner, y => y.Ignore())
+                .ForMember(x => x.LineItems, y => y.Ignore())
                 .ForMember(x => x.CreatedAt, y => y.Ignore())
                 .ForMember(x => x.UpdatedAt, y => y.Ignore())
                 .ForMember(x => x.CreatedBy, y => y.Ignore())
                 .AfterMap((dto, entity) =>
                 {
                     entity.Stage = string.IsNullOrWhiteSpace(dto.Stage) ? "Lead" : dto.Stage;
+                    entity.Currency = string.IsNullOrWhiteSpace(dto.Currency) ? "USD" : dto.Currency.ToUpperInvariant();
                     entity.AccountId = Guid.TryParse(dto.AccountId, out var accGuid) ? accGuid : null;
                     entity.ContactId = Guid.TryParse(dto.ContactId, out var conGuid) ? conGuid : null;
                     entity.OwnerId = Guid.TryParse(dto.OwnerId, out var ownGuid) ? ownGuid : null;

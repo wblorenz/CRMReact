@@ -1,0 +1,135 @@
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.navGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.monthTitle {
+    font-size: 1.05rem;
+    font-weight: 700;
+    min-width: 175px;
+    text-align: center;
+}
+
+.gridHeader {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border: 1px solid var(--border-subtle);
+    border-bottom: none;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--bg-surface-subtle);
+}
+
+.dayHeader {
+    padding: 0.55rem;
+    text-align: center;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-left: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    overflow: hidden;
+}
+
+.cell {
+    min-height: 112px;
+    padding: 0.45rem;
+    border-right: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.cellWeek {
+    min-height: 280px;
+}
+
+.cellMuted {
+    background: var(--bg-surface-subtle);
+    opacity: 0.65;
+}
+
+.cellToday {
+    background: var(--primary-subtle);
+}
+
+.dayNum {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+}
+
+.dayNumToday {
+    background: var(--primary);
+    color: #fff;
+}
+
+.eventPill {
+    width: 100%;
+    text-align: left;
+    padding: 0.25rem 0.45rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.73rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    box-shadow: none;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    justify-content: flex-start;
+}
+
+.eventPill:hover {
+    transform: none;
+    filter: brightness(0.96);
+}
+
+.kindActivity {
+    background: var(--primary-subtle);
+    color: var(--primary);
+    border-color: var(--primary-subtle-border);
+}
+
+.kindTicket {
+    background: var(--warning-subtle);
+    color: var(--warning-text);
+    border-color: hsla(38, 92%, 50%, 0.3);
+}
+
+.kindDeal {
+    background: var(--success-subtle);
+    color: var(--success-text);
+    border-color: hsla(158, 64%, 40%, 0.3);
+}
+
+.eventOverdue {
+    background: var(--danger-subtle);
+    color: var(--danger-text);
+    border-color: hsla(350, 75%, 55%, 0.3);
+}

@@ -7,12 +7,14 @@ import { Login } from './pages/login/Login.tsx';
 import { Popup, PopupModel, PopupContext, PopupContextMethodParams } from './components/molecules/Popup.tsx';
 import { QuickMessage, QuickMessageContext } from './components/molecules/QuickMessage.tsx';
 import { GlobalSearch } from './components/molecules/GlobalSearch.tsx';
+import { NotificationBell } from './components/molecules/NotificationBell.tsx';
 import { AuthContext, AuthState } from './context/AuthContext.tsx';
 import { APP_ROUTES } from './routes/paths.ts';
 
 const addPopup = (popups: PopupModel[], action: PopupContextMethodParams): PopupModel[] => {
     switch (action.type) {
         case 'add': {
+            if (popups.some((p) => p.id === action.id)) return popups;
             return [...popups, { id: action.id, content: action.content, title: action.title ?? "" }];
         }
         case 'remove': {
@@ -170,6 +172,7 @@ function App() {
                                 </button>
 
                                 <div className="crm-header-user">
+                                    <NotificationBell />
                                     <button
                                         type="button"
                                         className="user-profile-btn"

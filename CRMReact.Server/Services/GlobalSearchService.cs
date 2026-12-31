@@ -85,7 +85,7 @@ namespace CRMReact.Server.Services
                 {
                     id = d.Id.ToString(),
                     title = d.Title,
-                    subtitle = d.Account != null ? d.Account.Name : $"${d.Value:N2}",
+                    subtitle = d.Account != null ? d.Account.Name : $"{(string.IsNullOrEmpty(d.Currency) ? "USD" : d.Currency)} {d.Value:N2}",
                     badge = d.Stage,
                     route = $"/deals/{d.Id}"
                 })

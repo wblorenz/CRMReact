@@ -12,10 +12,13 @@ services:
       ConnectionStrings__DefaultConnection: "Data Source=/app/data/database.db"
       Database__AutoMigrate: "true"
       DataProtection__KeyPath: "/app/keys"
+      Storage__UploadsPath: "/app/uploads"
     volumes:
       - crm_data:/app/data
       - crm_keys:/app/keys
+      - crm_uploads:/app/uploads
 
 volumes:
   crm_data:
   crm_keys:
+  crm_uploads:

@@ -1,9 +1,15 @@
 using AutoMapper;
 using CRMReact.Domain.Accounts.Repositories;
 using CRMReact.Domain.Activities.Repositories;
+using CRMReact.Domain.Attachments.Repositories;
+using CRMReact.Domain.AuditLogs.Repositories;
+using CRMReact.Domain.Automations.Repositories;
 using CRMReact.Domain.Base.Interfaces;
 using CRMReact.Domain.Contacts.Repositories;
 using CRMReact.Domain.Deals.Repositories;
+using CRMReact.Domain.EmailTemplates.Repositories;
+using CRMReact.Domain.Notifications.Repositories;
+using CRMReact.Domain.Products.Repositories;
 using CRMReact.Domain.Tickets.Repositories;
 using CRMReact.Domain.Users.Entities;
 using CRMReact.Domain.Users.Repositories;
@@ -283,7 +289,15 @@ namespace CRMReact.Tests
             public ITicketRepository Tickets => throw new NotImplementedException();
             public ITicketCommentRepository TicketComments => throw new NotImplementedException();
             public IDealRepository Deals => throw new NotImplementedException();
+            public IDealLineItemRepository DealLineItems => throw new NotImplementedException();
             public IActivityRepository Activities => throw new NotImplementedException();
+            public IAttachmentRepository Attachments => throw new NotImplementedException();
+            public IAuditLogRepository AuditLogs => throw new NotImplementedException();
+            public IProductRepository Products => throw new NotImplementedException();
+            public IEmailTemplateRepository EmailTemplates => throw new NotImplementedException();
+            public INotificationRepository Notifications => throw new NotImplementedException();
+            public IAutomationRuleRepository AutomationRules => throw new NotImplementedException();
+            public ILoginHistoryRepository LoginHistories { get; } = new FakeLoginHistoryRepository();
             public IUserRepository Users { get; }
 
             public FakeUnitOfWork(IUserRepository users)
@@ -293,6 +307,16 @@ namespace CRMReact.Tests
 
             public Task<int> Commit() => Task.FromResult(1);
             public void Dispose() { }
+        }
+
+        private class FakeLoginHistoryRepository : ILoginHistoryRepository
+        {
+            public List<CRMReact.Domain.Users.Entities.LoginHistory> Items { get; } = new();
+            public void Add(CRMReact.Domain.Users.Entities.LoginHistory entity) => Items.Add(entity);
+            public void Delete(CRMReact.Domain.Users.Entities.LoginHistory entity) => Items.Remove(entity);
+            public IQueryable<CRMReact.Domain.Users.Entities.LoginHistory> FindByExpression(Expression<Func<CRMReact.Domain.Users.Entities.LoginHistory, bool>> expression) => Items.AsQueryable().Where(expression);
+            public Task<CRMReact.Domain.Users.Entities.LoginHistory?> GetByIdAsync(Guid id) => Task.FromResult(Items.FirstOrDefault(x => x.Id == id));
+            public void Update(CRMReact.Domain.Users.Entities.LoginHistory entity) { }
         }
     }
 }

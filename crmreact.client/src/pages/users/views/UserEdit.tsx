@@ -2,12 +2,16 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { UserModel } from '../models/User.tsx';
 import { GetQuickMessageContext } from '../../../components/molecules/QuickMessage.tsx';
+import { useConfirmDialog } from '../../../components/molecules/ConfirmDialog.tsx';
+import { useAuth } from '../../../context/AuthContext.tsx';
 import { USER_ROLES, formatDateTime } from '../../../utils/formatters.ts';
 
 export function UserEdit() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const message = GetQuickMessageContext();
+    const confirmDialog = useConfirmDialog();
+    const { isAdmin } = useAuth();
 
     const [user, setUser] = useState<UserModel>();
     const [name, setName] = useState('');
@@ -55,6 +59,26 @@ export function UserEdit() {
     }, [id]);
 
     const isNew = !user?.id;
+
+    const handleResetTwoFactor = () => {
+        if (!user?.id) return;
+        confirmDialog({
+            title: 'Reset User Two-Factor Authentication',
+            message: `Disable TOTP 2FA and clear recovery codes for "${user.name}"? They will be able to sign in with just their password and re-enroll later.`,
+            confirmLabel: 'Reset 2FA',
+            variant: 'danger',
+            onConfirm: async () => {
+                const res = await fetch(`/api/User/${user.id}/reset-2fa`, { method: 'POST' });
+                if (res.ok) {
+                    setUser((prev) => prev ? { ...prev, twoFactorEnabled: false } : prev);
+                    message?.(`2FA has been reset for ${user.name}.`);
+                } else {
+                    const text = await res.text();
+                    setError(text || 'Failed to reset user 2FA.');
+                }
+            }
+        });
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -130,7 +154,24 @@ export function UserEdit() {
                             Manage credentials, workspace role, and active status.
                         </p>
                     </div>
+                    {!isNew && (
+                        <div className="header-actions-group">
+                            <span className={`status-badge ${user?.twoFactorEnabled ? 'badge-success' : 'badge-neutral'}`}>
+                                2FA: {user?.twoFactorEnabled ? 'TOTP Enabled' : 'Off'}
+                            </span>
+                            {isAdmin && user?.twoFactorEnabled && (
+                                <button type="button" className="action-btn-danger" onClick={handleResetTwoFactor}>
+                                    Reset User 2FA
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
+                {!isAdmin && (
+                    <div className="error-message" style={{ marginBottom: '1rem' }}>
+                        Only administrators can create or modify user accounts.
+                    </div>
+                )}
                 <form className="form-container" onSubmit={handleSubmit}>
                     <div className="form-field">
                         <label htmlFor="user-name">Username</label>
@@ -194,7 +235,7 @@ export function UserEdit() {
                     {error && <div className="error-message">{error}</div>}
 
                     <div className="form-actions">
-                        <button type="submit" disabled={isSaving}>
+                        <button type="submit" disabled={isSaving || !isAdmin}>
                             {isSaving ? 'Saving...' : isNew ? 'Create User' : 'Save User'}
                         </button>
                     </div>

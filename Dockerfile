@@ -40,13 +40,14 @@ COPY --from=server-build /app/publish ./
 COPY --from=client-build /src/crmreact.client/dist ./wwwroot
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /app/data /app/keys && chown -R $APP_UID:$APP_UID /app/data /app/keys
+    && mkdir -p /app/data /app/keys /app/uploads && chown -R $APP_UID:$APP_UID /app/data /app/keys /app/uploads
 
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     ConnectionStrings__DefaultConnection="Data Source=/app/data/database.db" \
     Database__AutoMigrate=true \
-    DataProtection__KeyPath=/app/keys
+    DataProtection__KeyPath=/app/keys \
+    Storage__UploadsPath=/app/uploads
 
 EXPOSE 8080
 

@@ -14,6 +14,12 @@ import { ActivityEdit } from '../pages/activities/views/ActivityEdit.tsx';
 import { UsersList } from '../pages/users/views/UsersList.tsx';
 import { UserEdit } from '../pages/users/views/UserEdit.tsx';
 import { ProfileView } from '../pages/users/views/ProfileView.tsx';
+import { CalendarView } from '../pages/calendar/views/CalendarView.tsx';
+import { ProductsList } from '../pages/products/views/ProductsList.tsx';
+import { ProductEdit } from '../pages/products/views/ProductEdit.tsx';
+import { EmailTemplatesPage } from '../pages/templates/views/EmailTemplatesPage.tsx';
+import { AutomationsPage } from '../pages/automations/views/AutomationsPage.tsx';
+import { DataToolsPage } from '../pages/datatools/views/DataToolsPage.tsx';
 import { APP_ROUTES } from './paths.ts';
 
 export const AppRoutes: React.FC = () => {
@@ -42,6 +48,22 @@ export const AppRoutes: React.FC = () => {
             {/* Activities */}
             <Route path={APP_ROUTES.ACTIVITIES} element={<ActivitiesList />} />
             <Route path={APP_ROUTES.ACTIVITY_EDIT} element={<ActivityEdit />} />
+
+            {/* Calendar */}
+            <Route path={APP_ROUTES.CALENDAR} element={<CalendarView />} />
+
+            {/* Products Catalog */}
+            <Route path={APP_ROUTES.PRODUCTS} element={<ProductsList />} />
+            <Route path={APP_ROUTES.PRODUCT_EDIT} element={<ProductEdit />} />
+
+            {/* Email Templates */}
+            <Route path={APP_ROUTES.EMAIL_TEMPLATES} element={<EmailTemplatesPage />} />
+
+            {/* Automations */}
+            <Route path={APP_ROUTES.AUTOMATIONS} element={<AutomationsPage />} />
+
+            {/* Data Tools (Import & Duplicates) */}
+            <Route path={APP_ROUTES.DATA_TOOLS} element={<DataToolsPage />} />
 
             {/* Users & Profile */}
             <Route path={APP_ROUTES.USERS} element={<UsersList />} />

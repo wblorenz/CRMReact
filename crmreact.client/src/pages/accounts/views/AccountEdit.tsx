@@ -6,9 +6,12 @@ import { Ticket } from '../../tickets/models/Ticket.tsx';
 import { GetQuickMessageContext } from '../../../components/molecules/QuickMessage.tsx';
 import { RecordTabs } from '../../../components/molecules/RecordTabs.tsx';
 import { ActivityTimeline } from '../../../components/molecules/ActivityTimeline.tsx';
+import { AttachmentsPanel } from '../../../components/molecules/AttachmentsPanel.tsx';
+import { AuditHistoryPanel } from '../../../components/molecules/AuditHistoryPanel.tsx';
 import {
     ACCOUNT_STATUSES,
     formatCurrency,
+    formatMultiCurrencyTotals,
     formatDate,
     formatDateTime,
     formatStatusLabel,
@@ -21,6 +24,7 @@ interface RelatedDeal {
     title: string;
     stage: string;
     value: number;
+    currency?: string;
     probability: number;
     expectedCloseDate?: string;
 }
@@ -52,6 +56,8 @@ export function AccountEdit(props: AccountEditProps) {
     const [deals, setDeals] = useState<RelatedDeal[]>([]);
     const [tickets, setTickets] = useState<Ticket[]>([]);
     const [activityCount, setActivityCount] = useState<number>(0);
+    const [filesCount, setFilesCount] = useState<number>(0);
+    const [historyCount, setHistoryCount] = useState<number>(0);
 
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [notFound, setNotFound] = useState<boolean>(false);
@@ -72,11 +78,13 @@ export function AccountEdit(props: AccountEditProps) {
 
     const loadRelated = useCallback(async (accountId: string) => {
         try {
-            const [cRes, dRes, tRes, aRes] = await Promise.all([
+            const [cRes, dRes, tRes, aRes, fRes, hRes] = await Promise.all([
                 fetch(`/api/Contact?accountId=${encodeURIComponent(accountId)}`),
                 fetch(`/api/Deal?accountId=${encodeURIComponent(accountId)}`),
                 fetch(`/api/Ticket?accountId=${encodeURIComponent(accountId)}`),
-                fetch(`/api/Activity?accountId=${encodeURIComponent(accountId)}`)
+                fetch(`/api/Activity?accountId=${encodeURIComponent(accountId)}`),
+                fetch(`/api/Attachment?accountId=${encodeURIComponent(accountId)}`),
+                fetch(`/api/AuditLog?entityType=Account&entityId=${encodeURIComponent(accountId)}`)
             ]);
             if (cRes.ok) {
                 const json = await cRes.json();
@@ -93,6 +101,14 @@ export function AccountEdit(props: AccountEditProps) {
             if (aRes.ok) {
                 const json = await aRes.json();
                 setActivityCount(json.count ?? (json.entities?.length || 0));
+            }
+            if (fRes.ok) {
+                const json = await fRes.json();
+                setFilesCount(Array.isArray(json) ? json.length : 0);
+            }
+            if (hRes.ok) {
+                const json = await hRes.json();
+                setHistoryCount(Array.isArray(json) ? json.length : 0);
             }
         } catch (err) {
             console.error('Failed to load related records', err);
@@ -116,6 +132,8 @@ export function AccountEdit(props: AccountEditProps) {
                 setDeals([]);
                 setTickets([]);
                 setActivityCount(0);
+                setFilesCount(0);
+                setHistoryCount(0);
                 setIsLoading(false);
                 setNotFound(false);
             } else {
@@ -178,6 +196,8 @@ export function AccountEdit(props: AccountEditProps) {
                         props.afterUpdate();
                     } else if (!account?.id && savedAcc.id) {
                         navigate(`/accounts/${savedAcc.id}`, { replace: true });
+                    } else if (savedAcc.id) {
+                        loadRelated(savedAcc.id);
                     }
                 } else {
                     const err = await res.json().catch(() => null);
@@ -210,7 +230,8 @@ export function AccountEdit(props: AccountEditProps) {
         );
     }
 
-    const totalDealValue = deals.filter((d) => d.stage !== 'Lost').reduce((acc, d) => acc + (d.value || 0), 0);
+    const activeOrWonDeals = deals.filter((d) => d.stage !== 'Lost');
+    const totalDealValueDisplay = formatMultiCurrencyTotals(activeOrWonDeals);
 
     return (
         <div>
@@ -225,7 +246,7 @@ export function AccountEdit(props: AccountEditProps) {
                 {!isNew && (
                     <div className="header-actions-group">
                         <span className={`status-badge ${getStatusBadgeClass(status)}`}>{status}</span>
-                        <span className="record-badge">Pipeline: {formatCurrency(totalDealValue)}</span>
+                        <span className="record-badge">Pipeline: {totalDealValueDisplay}</span>
                     </div>
                 )}
             </div>
@@ -249,7 +270,9 @@ export function AccountEdit(props: AccountEditProps) {
                             { id: 'contacts', label: 'Contacts', count: contacts.length },
                             { id: 'deals', label: 'Deals', count: deals.length },
                             { id: 'tickets', label: 'Tickets', count: tickets.length },
-                            { id: 'activities', label: 'Activities', count: activityCount }
+                            { id: 'activities', label: 'Activities', count: activityCount },
+                            { id: 'files', label: 'Files', count: filesCount },
+                            { id: 'history', label: 'History', count: historyCount }
                         ]}
                     />
                 )}
@@ -417,7 +440,7 @@ export function AccountEdit(props: AccountEditProps) {
                 {activeTab === 'deals' && account?.id && (
                     <div>
                         <div className="view-header" style={{ marginBottom: '0.75rem' }}>
-                            <h4 style={{ margin: 0 }}>Deals ({deals.length}) • Total Active/Won: {formatCurrency(totalDealValue)}</h4>
+                            <h4 style={{ margin: 0 }}>Deals ({deals.length}) • Total Active/Won: {totalDealValueDisplay}</h4>
                             <button
                                 type="button"
                                 onClick={() => navigate(`/deals/new?accountId=${account.id}&accountName=${encodeURIComponent(account.name)}`)}
@@ -444,7 +467,7 @@ export function AccountEdit(props: AccountEditProps) {
                                             <tr key={d.id} className="recordList" onClick={() => navigate(`/deals/${d.id}`)}>
                                                 <td style={{ fontWeight: 600 }}>{d.title}</td>
                                                 <td><span className={`status-badge ${getStatusBadgeClass(d.stage)}`}>{d.stage}</span></td>
-                                                <td style={{ fontWeight: 600 }}>{formatCurrency(d.value)}</td>
+                                                <td style={{ fontWeight: 600 }}>{formatCurrency(d.value, d.currency)}</td>
                                                 <td>{d.probability}%</td>
                                                 <td>{formatDate(d.expectedCloseDate)}</td>
                                             </tr>
@@ -495,6 +518,14 @@ export function AccountEdit(props: AccountEditProps) {
 
                 {activeTab === 'activities' && account?.id && (
                     <ActivityTimeline accountId={account.id} onCountChange={setActivityCount} />
+                )}
+
+                {activeTab === 'files' && account?.id && (
+                    <AttachmentsPanel accountId={account.id} onCountChange={setFilesCount} />
+                )}
+
+                {activeTab === 'history' && account?.id && (
+                    <AuditHistoryPanel entityType="Account" entityId={account.id} onCountChange={setHistoryCount} />
                 )}
             </div>
         </div>

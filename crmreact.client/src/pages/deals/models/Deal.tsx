@@ -3,6 +3,7 @@ export class Deal {
     public title: string = "";
     public stage: string = "Lead";
     public value: number = 0;
+    public currency: string = "USD";
     public probability: number = 20;
     public expectedCloseDate?: string;
     public accountId?: string;

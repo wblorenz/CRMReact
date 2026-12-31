@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
     formatCurrency,
+    formatMultiCurrencyTotals,
     formatMonetaryNumber,
     parseCurrencyInput,
     formatStatusLabel,
     getStatusBadgeClass,
-    isOverdue
+    isOverdue,
+    formatFileSize,
+    getCurrencySymbol
 } from './formatters.ts';
 
 describe('formatters utilities', () => {
@@ -42,5 +45,24 @@ describe('formatters utilities', () => {
         expect(isOverdue('2020-01-01', true)).toBe(false);
         expect(isOverdue('2099-12-31', false)).toBe(false);
         expect(isOverdue(null, false)).toBe(false);
+    });
+
+    it('supports multi-currency formatting and symbols', () => {
+        expect(getCurrencySymbol('USD')).toBe('$');
+        expect(getCurrencySymbol('BRL')).toBe('R$');
+        expect(getCurrencySymbol('EUR')).toBe('€');
+        expect(formatCurrency(1250.5, 'EUR')).toContain('1,250.50');
+        expect(formatCurrency(99.9, 'BRL')).toContain('99.90');
+        expect(formatMultiCurrencyTotals([
+            { value: 100, currency: 'USD' },
+            { value: 50, currency: 'USD' },
+            { value: 200, currency: 'EUR' }
+        ])).toBe('$150.00 + €200.00');
+    });
+
+    it('formats file sizes into human-readable labels', () => {
+        expect(formatFileSize(512)).toBe('512 B');
+        expect(formatFileSize(2048)).toBe('2.0 KB');
+        expect(formatFileSize(2 * 1024 * 1024)).toBe('2.00 MB');
     });
 });

@@ -15,7 +15,7 @@ partial class CRMContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210122513_AddTwoFactorAuth";
+    public override string LastMigrationId => "20261231181313_AddEnterpriseFeaturesBundle";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -147,6 +147,168 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                 b.ToTable("Activities");
             });
 
+        modelBuilder.Entity("CRMReact.Domain.Attachments.Entities.Attachment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("ContactId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("DealId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(260)
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("SizeBytes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("StoredFileName")
+                    .IsRequired()
+                    .HasMaxLength(260)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("TicketId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("ContactId");
+
+                b.HasIndex("DealId");
+
+                b.HasIndex("TicketId");
+
+                b.ToTable("Attachments");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.AuditLogs.Entities.AuditLog", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("ChangedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ChangedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EntityType")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FieldName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("NewValue")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("OldValue")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityType", "EntityId", "ChangedAt");
+
+                b.ToTable("AuditLogs");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Automations.Entities.AutomationRule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ActionConfigJson")
+                    .HasMaxLength(2000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ActionType")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TriggerType")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("AutomationRules");
+            });
+
         modelBuilder.Entity("CRMReact.Domain.Contacts.Entities.Contact", b =>
             {
                 b.Property<Guid>("Id")
@@ -221,6 +383,11 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(150)
                     .HasColumnType("TEXT");
 
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("TEXT");
+
                 b.Property<DateTime?>("ExpectedCloseDate")
                     .HasColumnType("TEXT");
 
@@ -260,6 +427,198 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OwnerId");
 
                 b.ToTable("Deals");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Deals.Entities.DealLineItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("DealId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(250)
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("DiscountPercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("LineTotal")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("ProductId")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DealId");
+
+                b.HasIndex("ProductId");
+
+                b.ToTable("DealLineItems");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.EmailTemplates.Entities.EmailTemplate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(8000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(250)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("EmailTemplates");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Notifications.Entities.Notification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsRead")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Link")
+                    .HasMaxLength(300)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "IsRead", "CreatedAt");
+
+                b.ToTable("Notifications");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Products.Entities.Product", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("BillingCycle")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Sku")
+                    .HasMaxLength(60)
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Products");
             });
 
         modelBuilder.Entity("CRMReact.Domain.Tickets.Entities.Ticket", b =>
@@ -372,6 +731,53 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                 b.ToTable("TicketComments");
             });
 
+        modelBuilder.Entity("CRMReact.Domain.Users.Entities.LoginHistory", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthMethod")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("IpAddress")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Succeeded")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserAgent")
+                    .HasMaxLength(400)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "CreatedAt");
+
+                b.ToTable("LoginHistories");
+            });
+
         modelBuilder.Entity("CRMReact.Domain.Users.Entities.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -476,6 +882,37 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ticket");
             });
 
+        modelBuilder.Entity("CRMReact.Domain.Attachments.Entities.Attachment", b =>
+            {
+                b.HasOne("CRMReact.Domain.Accounts.Entities.Account", "Account")
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("CRMReact.Domain.Contacts.Entities.Contact", "Contact")
+                    .WithMany()
+                    .HasForeignKey("ContactId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("CRMReact.Domain.Deals.Entities.Deal", "Deal")
+                    .WithMany()
+                    .HasForeignKey("DealId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("CRMReact.Domain.Tickets.Entities.Ticket", "Ticket")
+                    .WithMany()
+                    .HasForeignKey("TicketId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Account");
+
+                b.Navigation("Contact");
+
+                b.Navigation("Deal");
+
+                b.Navigation("Ticket");
+            });
+
         modelBuilder.Entity("CRMReact.Domain.Contacts.Entities.Contact", b =>
             {
                 b.HasOne("CRMReact.Domain.Accounts.Entities.Account", "Account")
@@ -508,6 +945,35 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                 b.Navigation("Contact");
 
                 b.Navigation("Owner");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Deals.Entities.DealLineItem", b =>
+            {
+                b.HasOne("CRMReact.Domain.Deals.Entities.Deal", "Deal")
+                    .WithMany("LineItems")
+                    .HasForeignKey("DealId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("CRMReact.Domain.Products.Entities.Product", "Product")
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Deal");
+
+                b.Navigation("Product");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Notifications.Entities.Notification", b =>
+            {
+                b.HasOne("CRMReact.Domain.Users.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("CRMReact.Domain.Tickets.Entities.Ticket", b =>
@@ -545,9 +1011,24 @@ partial class CRMContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ticket");
             });
 
+        modelBuilder.Entity("CRMReact.Domain.Users.Entities.LoginHistory", b =>
+            {
+                b.HasOne("CRMReact.Domain.Users.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("CRMReact.Domain.Accounts.Entities.Account", b =>
             {
                 b.Navigation("Contacts");
+            });
+
+        modelBuilder.Entity("CRMReact.Domain.Deals.Entities.Deal", b =>
+            {
+                b.Navigation("LineItems");
             });
 
         modelBuilder.Entity("CRMReact.Domain.Tickets.Entities.Ticket", b =>

@@ -1,9 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext.tsx';
 import { GetQuickMessageContext } from '../../../components/molecules/QuickMessage.tsx';
-import { getStatusBadgeClass } from '../../../utils/formatters.ts';
+import { getStatusBadgeClass, formatDateTime } from '../../../utils/formatters.ts';
 import { TwoFactorSettings } from './TwoFactorSettings.tsx';
 import styles from './ProfileView.module.css';
+
+interface LoginHistoryItem {
+    id: string;
+    username: string;
+    succeeded: boolean;
+    authMethod: string;
+    ipAddress?: string;
+    userAgent?: string;
+    createdAt: string;
+}
 
 export function ProfileView() {
     const { auth, refreshAuth } = useAuth();
@@ -22,10 +32,25 @@ export function ProfileView() {
     const [pwdSaving, setPwdSaving] = useState(false);
     const [pwdError, setPwdError] = useState('');
 
+    // Login history state
+    const [loginHistory, setLoginHistory] = useState<LoginHistoryItem[]>([]);
+    const [historyLoading, setHistoryLoading] = useState(true);
+
     useEffect(() => {
         setName(auth.user || '');
         setEmail(auth.email || '');
     }, [auth.user, auth.email]);
+
+    useEffect(() => {
+        fetch('/api/User/login-history?take=25')
+            .then(async (res) => {
+                if (res.ok) {
+                    setLoginHistory(await res.json());
+                }
+            })
+            .catch(() => {})
+            .finally(() => setHistoryLoading(false));
+    }, []);
 
     const handleProfileSave = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -188,6 +213,53 @@ export function ProfileView() {
             </div>
 
             <TwoFactorSettings />
+
+            <div className="form-card-wide" style={{ marginTop: '1.25rem' }}>
+                <div className="form-card-header">
+                    <div>
+                        <h3 style={{ margin: 0 }}>Recent Sign-In History</h3>
+                        <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                            Audit log of recent sign-in attempts for your account.
+                        </p>
+                    </div>
+                </div>
+                {historyLoading ? (
+                    <div className="empty-state">Loading sign-in history...</div>
+                ) : loginHistory.length === 0 ? (
+                    <div className="empty-state">No sign-in events recorded yet.</div>
+                ) : (
+                    <div className="table-container">
+                        <table className="table">
+                            <thead>
+                                <tr>
+                                    <th>Date & Time</th>
+                                    <th>Status</th>
+                                    <th>Auth Method</th>
+                                    <th>IP Address</th>
+                                    <th>Device / Browser</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loginHistory.map((item) => (
+                                    <tr key={item.id}>
+                                        <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem' }}>{formatDateTime(item.createdAt)}</td>
+                                        <td>
+                                            <span className={`status-badge ${item.succeeded ? 'badge-success' : 'badge-danger'}`}>
+                                                {item.succeeded ? 'Succeeded' : 'Failed'}
+                                            </span>
+                                        </td>
+                                        <td><span className="record-badge">{item.authMethod}</span></td>
+                                        <td style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{item.ipAddress || '—'}</td>
+                                        <td style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.userAgent || ''}>
+                                            {item.userAgent || '—'}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using CRMReact.Domain.Base.Interfaces;
 using CRMReact.Domain.Tickets.Entities;
+using CRMReact.DTOs;
 using CRMReact.DTOs.DTOs;
 using CRMReact.Server.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -14,8 +15,18 @@ namespace CRMReact.Server.Controllers
     [ApiController]
     public class TicketController : AppController<Ticket, TicketDTO>
     {
-        public TicketController(IUnitOfWork unitOfWork, IMapper mapper) : base(unitOfWork, unitOfWork.Tickets, mapper)
+        private readonly INotificationService? _notificationService;
+        private readonly IAutomationEngine? _automationEngine;
+
+        public TicketController(
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            INotificationService? notificationService = null,
+            IAutomationEngine? automationEngine = null)
+            : base(unitOfWork, unitOfWork.Tickets, mapper)
         {
+            _notificationService = notificationService;
+            _automationEngine = automationEngine;
         }
 
         protected override Expression<Func<Ticket, TicketDTO>> SelectExpression => x => new TicketDTO()
@@ -121,6 +132,73 @@ namespace CRMReact.Server.Controllers
             };
         }
 
+        public override async Task<ActionResult> Insert([FromBody] TicketDTO dto, CancellationToken cancellationToken = default)
+        {
+            var ticket = Mapper.Map<Ticket>(dto, x =>
+            {
+                x.Items[DTOConfiguration.ContextKey] = this.UnitOfWork;
+            });
+            Repository.Add(ticket);
+            await UnitOfWork.Commit();
+
+            if (_automationEngine != null)
+            {
+                await _automationEngine.OnTicketCreatedAsync(ticket, cancellationToken);
+            }
+
+            if (_notificationService != null && ticket.AssignedToUserId.HasValue)
+            {
+                var currentUid = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(currentUid, out var actorId) || actorId != ticket.AssignedToUserId.Value)
+                {
+                    await _notificationService.NotifyUserAsync(
+                        ticket.AssignedToUserId.Value,
+                        $"Ticket Assigned: {ticket.Title}",
+                        $"Priority: {ticket.Priority}. Assigned by {User?.Identity?.Name ?? "CRM"}.",
+                        "Ticket",
+                        $"/tickets/{ticket.Id}",
+                        cancellationToken);
+                }
+            }
+
+            var createdDto = await Repository.FindByExpression(x => x.Id == ticket.Id).AsNoTrackingSafe().Select(SelectExpression).FirstOrDefaultSafeAsync(cancellationToken);
+            return Ok(createdDto ?? Mapper.Map<TicketDTO>(ticket));
+        }
+
+        public override async Task<ActionResult> Edit([FromBody] TicketDTO dto, CancellationToken cancellationToken = default)
+        {
+            Guid? previousAssignee = null;
+            if (Guid.TryParse(dto.Id ?? "", out var parsedId))
+            {
+                previousAssignee = await Repository.FindByExpression(t => t.Id == parsedId)
+                    .AsNoTrackingSafe()
+                    .Select(t => t.AssignedToUserId)
+                    .FirstOrDefaultSafeAsync(cancellationToken);
+            }
+
+            var result = await base.Edit(dto, cancellationToken);
+
+            if (result is OkObjectResult && _notificationService != null
+                && Guid.TryParse(dto.AssignedToUserId ?? "", out var newAssignee)
+                && newAssignee != previousAssignee
+                && Guid.TryParse(dto.Id ?? "", out var ticketGuid))
+            {
+                var currentUid = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(currentUid, out var actorId) || actorId != newAssignee)
+                {
+                    await _notificationService.NotifyUserAsync(
+                        newAssignee,
+                        $"Ticket Assigned: {dto.Title}",
+                        $"Assigned to you by {User?.Identity?.Name ?? "CRM"} ({dto.Priority} priority).",
+                        "Ticket",
+                        $"/tickets/{ticketGuid}",
+                        cancellationToken);
+                }
+            }
+
+            return result;
+        }
+
         [HttpGet("{ticketId:guid}/comments")]
         [Authorize]
         public async Task<ActionResult> GetComments(Guid ticketId, CancellationToken cancellationToken = default)
@@ -154,10 +232,15 @@ namespace CRMReact.Server.Controllers
 
         [HttpPost("{ticketId:guid}/comments")]
         [Authorize]
-        public async Task<ActionResult> AddComment(Guid ticketId, [FromBody] CreateCommentRequest request)
+        public async Task<ActionResult> AddComment(Guid ticketId, [FromBody] CreateCommentRequest request, CancellationToken cancellationToken = default)
         {
-            var ticketExists = UnitOfWork.Tickets.FindByExpression(t => t.Id == ticketId).Any();
-            if (!ticketExists)
+            var ticketTitle = await UnitOfWork.Tickets
+                .FindByExpression(t => t.Id == ticketId)
+                .AsNoTrackingSafe()
+                .Select(t => t.Title)
+                .FirstOrDefaultSafeAsync(cancellationToken);
+
+            if (ticketTitle == null)
             {
                 return NotFound("Ticket not found.");
             }
@@ -184,6 +267,16 @@ namespace CRMReact.Server.Controllers
             UnitOfWork.TicketComments.Add(comment);
             await UnitOfWork.Commit();
 
+            if (_notificationService != null)
+            {
+                await _notificationService.NotifyMentionsAsync(
+                    comment.Content,
+                    $"Ticket: {ticketTitle}",
+                    $"/tickets/{ticketId}",
+                    authorUserId,
+                    cancellationToken);
+            }
+
             return Ok(new TicketCommentDTO
             {
                 Id = comment.Id.ToString(),
@@ -200,11 +293,11 @@ namespace CRMReact.Server.Controllers
 
         [HttpDelete("{ticketId:guid}/comments/{commentId:guid}")]
         [Authorize]
-        public async Task<ActionResult> DeleteComment(Guid ticketId, Guid commentId)
+        public async Task<ActionResult> DeleteComment(Guid ticketId, Guid commentId, CancellationToken cancellationToken = default)
         {
-            var comment = UnitOfWork.TicketComments
+            var comment = await UnitOfWork.TicketComments
                 .FindByExpression(c => c.Id == commentId && c.TicketId == ticketId)
-                .FirstOrDefault();
+                .FirstOrDefaultSafeAsync(cancellationToken);
 
             if (comment == null)
             {

@@ -14,11 +14,17 @@ namespace CRMReact.Server.Controllers
     public class DealController : AppController<Deal, DealDTO>
     {
         private readonly IDealService _dealService;
+        private readonly IAutomationEngine? _automationEngine;
 
-        public DealController(IUnitOfWork unitOfWork, IMapper mapper, IDealService? dealService = null)
+        public DealController(
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            IDealService? dealService = null,
+            IAutomationEngine? automationEngine = null)
             : base(unitOfWork, unitOfWork.Deals, mapper)
         {
             _dealService = dealService ?? new DealService(unitOfWork);
+            _automationEngine = automationEngine;
         }
 
         protected override Expression<Func<Deal, DealDTO>> SelectExpression => x => new DealDTO
@@ -27,6 +33,7 @@ namespace CRMReact.Server.Controllers
             Title = x.Title,
             Stage = x.Stage,
             Value = x.Value,
+            Currency = string.IsNullOrEmpty(x.Currency) ? "USD" : x.Currency,
             Probability = x.Probability,
             ExpectedCloseDate = x.ExpectedCloseDate,
             AccountId = x.AccountId.HasValue ? x.AccountId.ToString() : null,
@@ -101,6 +108,51 @@ namespace CRMReact.Server.Controllers
             };
         }
 
+        public override async Task<ActionResult> Insert([FromBody] DealDTO dto, CancellationToken cancellationToken = default)
+        {
+            var result = await base.Insert(dto, cancellationToken);
+            if (result is OkObjectResult ok && ok.Value is DealDTO created
+                && _automationEngine != null
+                && string.Equals(created.Stage, "Won", StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(created.Id ?? "", out var createdId))
+            {
+                var deal = await Repository.GetByIdAsync(createdId);
+                if (deal != null)
+                {
+                    await _automationEngine.OnDealWonAsync(deal, cancellationToken);
+                }
+            }
+            return result;
+        }
+
+        public override async Task<ActionResult> Edit([FromBody] DealDTO dto, CancellationToken cancellationToken = default)
+        {
+            string? previousStage = null;
+            if (Guid.TryParse(dto.Id ?? "", out var parsedId))
+            {
+                previousStage = await Repository.FindByExpression(d => d.Id == parsedId)
+                    .AsNoTrackingSafe()
+                    .Select(d => d.Stage)
+                    .FirstOrDefaultSafeAsync(cancellationToken);
+            }
+
+            var result = await base.Edit(dto, cancellationToken);
+
+            if (result is OkObjectResult && _automationEngine != null
+                && !string.Equals(previousStage, "Won", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(dto.Stage, "Won", StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(dto.Id ?? "", out var dealGuid))
+            {
+                var deal = await Repository.GetByIdAsync(dealGuid);
+                if (deal != null)
+                {
+                    await _automationEngine.OnDealWonAsync(deal, cancellationToken);
+                }
+            }
+
+            return result;
+        }
+
         public class UpdateStageRequest
         {
             public string Stage { get; set; } = "Lead";
@@ -110,14 +162,121 @@ namespace CRMReact.Server.Controllers
         [Authorize]
         public async Task<ActionResult> UpdateStage(Guid id, [FromBody] UpdateStageRequest request, CancellationToken cancellationToken = default)
         {
+            var previousStage = await Repository.FindByExpression(x => x.Id == id)
+                .AsNoTrackingSafe()
+                .Select(x => x.Stage)
+                .FirstOrDefaultSafeAsync(cancellationToken);
+
             var deal = await _dealService.UpdateStageAsync(id, request.Stage, cancellationToken);
             if (deal == null)
             {
                 return NotFound();
             }
 
+            if (_automationEngine != null
+                && !string.Equals(previousStage, "Won", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(deal.Stage, "Won", StringComparison.OrdinalIgnoreCase))
+            {
+                await _automationEngine.OnDealWonAsync(deal, cancellationToken);
+            }
+
             var dto = await Repository.FindByExpression(x => x.Id == id).AsNoTrackingSafe().Select(SelectExpression).FirstOrDefaultSafeAsync(cancellationToken);
             return Ok(dto ?? Mapper.Map<DealDTO>(deal));
+        }
+
+        [HttpGet("{dealId:guid}/items")]
+        [Authorize]
+        public async Task<ActionResult> GetLineItems(Guid dealId, CancellationToken cancellationToken = default)
+        {
+            var items = await UnitOfWork.DealLineItems
+                .FindByExpression(i => i.DealId == dealId)
+                .AsNoTrackingSafe()
+                .OrderBy(i => i.CreatedAt)
+                .Select(i => new DealLineItemDTO
+                {
+                    Id = i.Id.ToString(),
+                    DealId = i.DealId.ToString(),
+                    ProductId = i.ProductId.HasValue ? i.ProductId.ToString() : null,
+                    ProductName = i.Product != null ? i.Product.Name : null,
+                    ProductSku = i.Product != null ? i.Product.Sku : null,
+                    Description = i.Description,
+                    Quantity = i.Quantity,
+                    UnitPrice = i.UnitPrice,
+                    DiscountPercent = i.DiscountPercent,
+                    LineTotal = i.LineTotal,
+                    CreatedAt = i.CreatedAt
+                })
+                .ToListSafeAsync(cancellationToken);
+
+            return Ok(items);
+        }
+
+        [HttpPost("{dealId:guid}/items")]
+        [Authorize]
+        public async Task<ActionResult> AddLineItem(Guid dealId, [FromBody] DealLineItemDTO dto, CancellationToken cancellationToken = default)
+        {
+            var deal = await Repository.GetByIdAsync(dealId);
+            if (deal == null) return NotFound("Deal not found.");
+
+            var existingTotals = await UnitOfWork.DealLineItems
+                .FindByExpression(i => i.DealId == dealId)
+                .AsNoTrackingSafe()
+                .Select(i => i.LineTotal)
+                .ToListSafeAsync(cancellationToken);
+
+            var item = Mapper.Map<DealLineItem>(dto);
+            item.Id = Guid.NewGuid();
+            item.DealId = dealId;
+
+            UnitOfWork.DealLineItems.Add(item);
+            deal.Value = Math.Round(existingTotals.Sum() + item.LineTotal, 2);
+            await UnitOfWork.Commit();
+
+            var created = await UnitOfWork.DealLineItems
+                .FindByExpression(i => i.Id == item.Id)
+                .AsNoTrackingSafe()
+                .Select(i => new DealLineItemDTO
+                {
+                    Id = i.Id.ToString(),
+                    DealId = i.DealId.ToString(),
+                    ProductId = i.ProductId.HasValue ? i.ProductId.ToString() : null,
+                    ProductName = i.Product != null ? i.Product.Name : null,
+                    ProductSku = i.Product != null ? i.Product.Sku : null,
+                    Description = i.Description,
+                    Quantity = i.Quantity,
+                    UnitPrice = i.UnitPrice,
+                    DiscountPercent = i.DiscountPercent,
+                    LineTotal = i.LineTotal,
+                    CreatedAt = i.CreatedAt
+                })
+                .FirstOrDefaultSafeAsync(cancellationToken);
+
+            return Ok(new { item = created, dealValue = deal.Value });
+        }
+
+        [HttpDelete("{dealId:guid}/items/{itemId:guid}")]
+        [Authorize]
+        public async Task<ActionResult> DeleteLineItem(Guid dealId, Guid itemId, CancellationToken cancellationToken = default)
+        {
+            var deal = await Repository.GetByIdAsync(dealId);
+            if (deal == null) return NotFound("Deal not found.");
+
+            var item = await UnitOfWork.DealLineItems
+                .FindByExpression(i => i.Id == itemId && i.DealId == dealId)
+                .FirstOrDefaultSafeAsync(cancellationToken);
+            if (item == null) return NotFound();
+
+            var remainingTotals = await UnitOfWork.DealLineItems
+                .FindByExpression(i => i.DealId == dealId && i.Id != itemId)
+                .AsNoTrackingSafe()
+                .Select(i => i.LineTotal)
+                .ToListSafeAsync(cancellationToken);
+
+            UnitOfWork.DealLineItems.Delete(item);
+            deal.Value = Math.Round(remainingTotals.Sum(), 2);
+            await UnitOfWork.Commit();
+
+            return Ok(new { id = itemId, dealValue = deal.Value });
         }
 
         [HttpGet("export")]
@@ -130,6 +289,7 @@ namespace CRMReact.Server.Controllers
                 rows,
                 ("Title", r => r.Title),
                 ("Stage", r => r.Stage),
+                ("Currency", r => r.Currency),
                 ("Value", r => r.Value),
                 ("Probability", r => r.Probability),
                 ("ExpectedCloseDate", r => r.ExpectedCloseDate),

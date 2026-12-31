@@ -1,0 +1,121 @@
+.wrapper {
+    position: relative;
+}
+
+.bellBtn {
+    position: relative;
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+
+.bellBtn:hover {
+    background-color: var(--bg-surface-hover);
+    border-color: var(--border-default);
+    transform: none;
+    box-shadow: none;
+}
+
+.badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: var(--radius-full);
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 360px;
+    max-width: 90vw;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xl);
+    z-index: 950;
+    overflow: hidden;
+}
+
+.dropdownHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface-subtle);
+}
+
+.dropdownList {
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    color: var(--text-primary);
+    font-weight: 400;
+    white-space: normal;
+}
+
+.item:hover {
+    background: var(--bg-surface-hover);
+    transform: none;
+    box-shadow: none;
+}
+
+.itemUnread {
+    background: var(--primary-subtle);
+}
+
+.itemTitle {
+    font-weight: 700;
+    font-size: 0.83rem;
+}
+
+.itemMsg {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+}
+
+.itemMeta {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.83rem;
+}

@@ -6,14 +6,56 @@ export interface UserLookupItem {
     role?: string;
 }
 
-export function formatCurrency(value?: number | null): string {
+export const SUPPORTED_CURRENCIES = ['USD', 'BRL', 'EUR', 'GBP', 'CAD'] as const;
+
+export function getCurrencySymbol(currency?: string | null): string {
+    switch ((currency || 'USD').toUpperCase()) {
+        case 'BRL': return 'R$';
+        case 'EUR': return '€';
+        case 'GBP': return '£';
+        case 'CAD': return 'CA$';
+        default: return '$';
+    }
+}
+
+export function formatCurrency(value?: number | null, currency?: string | null): string {
     const num = Number(value ?? 0);
-    return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'USD',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    }).format(isNaN(num) ? 0 : num);
+    const code = (currency && currency.trim() ? currency : 'USD').toUpperCase();
+    try {
+        return new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: code,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(isNaN(num) ? 0 : num);
+    } catch {
+        return `${getCurrencySymbol(code)}${formatMonetaryNumber(num)}`;
+    }
+}
+
+export function formatMultiCurrencyTotals(
+    items: Array<{ value?: number | null; currency?: string | null }>,
+    multiplier?: (item: { value?: number | null; currency?: string | null }) => number
+): string {
+    if (!items || items.length === 0) return formatCurrency(0, 'USD');
+    const totals = new Map<string, number>();
+    for (const item of items) {
+        const code = (item.currency && item.currency.trim() ? item.currency : 'USD').toUpperCase();
+        const factor = multiplier ? multiplier(item) : 1;
+        const val = Number(item.value ?? 0) * factor;
+        totals.set(code, (totals.get(code) ?? 0) + (isNaN(val) ? 0 : val));
+    }
+    if (totals.size === 0) return formatCurrency(0, 'USD');
+    return Array.from(totals.entries())
+        .map(([code, sum]) => formatCurrency(sum, code))
+        .join(' + ');
+}
+
+export function formatFileSize(bytes?: number | null): string {
+    const size = Number(bytes ?? 0);
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function formatMonetaryNumber(value?: number | null): string {

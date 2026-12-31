@@ -16,6 +16,8 @@ namespace CRMReact.Domain.Deals.Entities
         [StringLength(30)]
         public string Stage { get; set; } = "Lead";
         public decimal Value { get; set; }
+        [StringLength(10)]
+        public string Currency { get; set; } = "USD";
         [Range(0, 100)]
         public int Probability { get; set; } = 20;
         public DateTime? ExpectedCloseDate { get; set; }
@@ -27,6 +29,7 @@ namespace CRMReact.Domain.Deals.Entities
         public User? Owner { get; set; }
         [StringLength(2000)]
         public string? Notes { get; set; }
+        public ICollection<DealLineItem> LineItems { get; set; } = new List<DealLineItem>();
 
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }

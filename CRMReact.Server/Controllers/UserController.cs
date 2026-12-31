@@ -90,16 +90,19 @@ namespace CRMReact.Server.Controllers
             var user = Repository.FindByExpression(x => x.Name == request.Name).FirstOrDefault();
             if (user == null || string.IsNullOrEmpty(user.Password))
             {
+                await RecordLoginAttemptAsync(null, request.Name.Trim(), "Password", succeeded: false);
                 return Unauthorized("Invalid credentials");
             }
 
             if (!user.IsActive)
             {
+                await RecordLoginAttemptAsync(user.Id, user.Name, "Password", succeeded: false);
                 return Unauthorized("User account is inactive.");
             }
 
             if (!await VerifyAndUpgradePasswordAsync(user, request.Password))
             {
+                await RecordLoginAttemptAsync(user.Id, user.Name, "Password", succeeded: false);
                 return Unauthorized("Invalid credentials");
             }
 
@@ -115,6 +118,7 @@ namespace CRMReact.Server.Controllers
             }
 
             var userDto = Mapper.Map<UserDTO>(user);
+            await RecordLoginAttemptAsync(user.Id, user.Name, "Password", succeeded: true);
             await SignInUserAsync(user);
             return Ok(userDto);
         }
@@ -149,13 +153,15 @@ namespace CRMReact.Server.Controllers
                 return Unauthorized("Two-factor authentication is not available for this account.");
             }
 
-            var verified = await VerifyUserTwoFactorCodeAsync(user, request.Code, consumeRecoveryCode: true, enforceReplayProtection: true);
+            var (verified, authMethod) = await VerifyUserTwoFactorCodeWithMethodAsync(user, request.Code, consumeRecoveryCode: true, enforceReplayProtection: true);
             if (!verified)
             {
+                await RecordLoginAttemptAsync(user.Id, user.Name, "Password+TOTP", succeeded: false);
                 return Unauthorized("Invalid verification or recovery code.");
             }
 
             var userDto = Mapper.Map<UserDTO>(user);
+            await RecordLoginAttemptAsync(user.Id, user.Name, authMethod, succeeded: true);
             await SignInUserAsync(user);
             return Ok(userDto);
         }
@@ -323,6 +329,12 @@ namespace CRMReact.Server.Controllers
 
         private async Task<bool> VerifyUserTwoFactorCodeAsync(User user, string code, bool consumeRecoveryCode, bool enforceReplayProtection)
         {
+            var (verified, _) = await VerifyUserTwoFactorCodeWithMethodAsync(user, code, consumeRecoveryCode, enforceReplayProtection);
+            return verified;
+        }
+
+        private async Task<(bool Verified, string AuthMethod)> VerifyUserTwoFactorCodeWithMethodAsync(User user, string code, bool consumeRecoveryCode, bool enforceReplayProtection)
+        {
             if (!string.IsNullOrWhiteSpace(user.TwoFactorSecret))
             {
                 string secret;
@@ -332,14 +344,14 @@ namespace CRMReact.Server.Controllers
                 }
                 catch (CryptographicException)
                 {
-                    return false;
+                    return (false, "Password+TOTP");
                 }
 
                 if (_totpService.VerifyCode(secret, code, out var matchedStep))
                 {
                     if (enforceReplayProtection && user.LastTotpTimeStep.HasValue && matchedStep <= user.LastTotpTimeStep.Value)
                     {
-                        return false;
+                        return (false, "Password+TOTP");
                     }
 
                     if (enforceReplayProtection)
@@ -347,7 +359,7 @@ namespace CRMReact.Server.Controllers
                         user.LastTotpTimeStep = matchedStep;
                         await UnitOfWork.Commit();
                     }
-                    return true;
+                    return (true, "Password+TOTP");
                 }
             }
 
@@ -362,11 +374,37 @@ namespace CRMReact.Server.Controllers
                         user.TwoFactorRecoveryCodes = JsonSerializer.Serialize(recoveryHashes);
                         await UnitOfWork.Commit();
                     }
-                    return true;
+                    return (true, "Password+RecoveryCode");
                 }
             }
 
-            return false;
+            return (false, "Password+TOTP");
+        }
+
+        private async Task RecordLoginAttemptAsync(Guid? userId, string username, string authMethod, bool succeeded)
+        {
+            try
+            {
+                var ip = HttpContext?.Connection?.RemoteIpAddress?.ToString();
+                var ua = HttpContext?.Request?.Headers.UserAgent.ToString();
+                if (!string.IsNullOrEmpty(ua) && ua.Length > 400) ua = ua[..400];
+
+                UnitOfWork.LoginHistories.Add(new LoginHistory
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    Username = username.Length > 150 ? username[..150] : username,
+                    IpAddress = ip,
+                    UserAgent = ua,
+                    AuthMethod = authMethod,
+                    Succeeded = succeeded
+                });
+                await UnitOfWork.Commit();
+            }
+            catch
+            {
+                // Login history logging should never break authentication
+            }
         }
 
         private static List<string> DeserializeRecoveryCodes(string? json)
@@ -472,7 +510,7 @@ namespace CRMReact.Server.Controllers
         }
 
         [HttpPost]
-        [Authorize]
+        [Authorize(Roles = "Admin")]
         public override async Task<ActionResult> Insert([FromBody] UserDTO dto, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(dto.Password))
@@ -498,8 +536,15 @@ namespace CRMReact.Server.Controllers
             return Ok(Mapper.Map<UserDTO>(user));
         }
 
+        [HttpGet("{id:guid}")]
+        [Authorize(Roles = "Admin")]
+        public override Task<ActionResult> Get(Guid id, CancellationToken cancellationToken = default)
+        {
+            return base.Get(id, cancellationToken);
+        }
+
         [HttpPut]
-        [Authorize]
+        [Authorize(Roles = "Admin")]
         public override async Task<ActionResult> Edit([FromBody] UserDTO dto, CancellationToken cancellationToken = default)
         {
             if (!Guid.TryParse(dto.Id ?? "", out var localGuid))
@@ -511,6 +556,12 @@ namespace CRMReact.Server.Controllers
             if (user == null)
             {
                 return NotFound();
+            }
+
+            if (!string.IsNullOrWhiteSpace(dto.Name)
+                && Repository.FindByExpression(u => u.Name == dto.Name && u.Id != user.Id).Any())
+            {
+                return Conflict("Username is already taken.");
             }
 
             Mapper.Map(dto, user, x =>
@@ -525,6 +576,63 @@ namespace CRMReact.Server.Controllers
 
             await this.UnitOfWork.Commit();
             return Ok(Mapper.Map<UserDTO>(user));
+        }
+
+        [HttpDelete("{id?}")]
+        [Authorize(Roles = "Admin")]
+        public override Task<ActionResult> Delete(Guid? id, CancellationToken cancellationToken = default)
+        {
+            var currentIdStr = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (id.HasValue && Guid.TryParse(currentIdStr, out var currentGuid) && id.Value == currentGuid)
+            {
+                return Task.FromResult<ActionResult>(BadRequest("You cannot delete your own currently signed-in account."));
+            }
+            return base.Delete(id, cancellationToken);
+        }
+
+        [HttpPost("{id:guid}/reset-2fa")]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> AdminResetTwoFactor(Guid id)
+        {
+            var user = await Repository.GetByIdAsync(id);
+            if (user == null) return NotFound("User not found.");
+
+            user.TwoFactorEnabled = false;
+            user.TwoFactorSecret = null;
+            user.TwoFactorRecoveryCodes = null;
+            user.LastTotpTimeStep = null;
+
+            await UnitOfWork.Commit();
+            return Ok(new { id = user.Id.ToString(), twoFactorEnabled = false, message = $"2FA has been reset for {user.Name}." });
+        }
+
+        [Authorize]
+        [HttpGet("login-history")]
+        public async Task<ActionResult> GetMyLoginHistory([FromQuery] int take = 20, CancellationToken cancellationToken = default)
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null) return NotFound("Current user not found.");
+
+            var limit = Math.Clamp(take, 1, 100);
+            var history = await UnitOfWork.LoginHistories
+                .FindByExpression(h => h.UserId == user.Id || (h.UserId == null && h.Username == user.Name))
+                .AsNoTrackingSafe()
+                .OrderByDescending(h => h.CreatedAt)
+                .Take(limit)
+                .Select(h => new LoginHistoryDTO
+                {
+                    Id = h.Id.ToString(),
+                    UserId = h.UserId.HasValue ? h.UserId.ToString() : null,
+                    Username = h.Username,
+                    IpAddress = h.IpAddress,
+                    UserAgent = h.UserAgent,
+                    AuthMethod = h.AuthMethod,
+                    Succeeded = h.Succeeded,
+                    CreatedAt = h.CreatedAt
+                })
+                .ToListSafeAsync(cancellationToken);
+
+            return Ok(history);
         }
 
         [Authorize]
@@ -631,7 +739,7 @@ namespace CRMReact.Server.Controllers
         }
 
         [HttpGet("export")]
-        [Authorize]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> ExportCsv(string? filter = null, string? sortBy = null, string? sortDir = null, CancellationToken cancellationToken = default)
         {
             var query = ApplySorting(ApplyAdditionalFilters(Repository.FindByExpression(FindByExpression(filter))).AsNoTrackingSafe(), sortBy, sortDir);

@@ -7,6 +7,8 @@ import { ContactsList } from '../../contacts/views/ContactsList.tsx';
 import { Lookup } from '../../../components/molecules/Lookup.tsx';
 import { RecordTabs } from '../../../components/molecules/RecordTabs.tsx';
 import { ActivityTimeline } from '../../../components/molecules/ActivityTimeline.tsx';
+import { AttachmentsPanel } from '../../../components/molecules/AttachmentsPanel.tsx';
+import { AuditHistoryPanel } from '../../../components/molecules/AuditHistoryPanel.tsx';
 import { useConfirmDialog } from '../../../components/molecules/ConfirmDialog.tsx';
 import {
     TICKET_PRIORITIES,
@@ -55,6 +57,8 @@ export function TicketEdit(props: TicketEditProps) {
     const [isInternalComment, setIsInternalComment] = useState<boolean>(false);
     const [isPostingComment, setIsPostingComment] = useState<boolean>(false);
     const [activityCount, setActivityCount] = useState<number>(0);
+    const [filesCount, setFilesCount] = useState<number>(0);
+    const [historyCount, setHistoryCount] = useState<number>(0);
 
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [notFound, setNotFound] = useState<boolean>(false);
@@ -91,10 +95,22 @@ export function TicketEdit(props: TicketEditProps) {
 
     const loadActivityCount = useCallback(async (ticketId: string) => {
         try {
-            const res = await fetch(`/api/Activity?ticketId=${encodeURIComponent(ticketId)}`);
-            if (res.ok) {
-                const json = await res.json();
+            const [aRes, fRes, hRes] = await Promise.all([
+                fetch(`/api/Activity?ticketId=${encodeURIComponent(ticketId)}`),
+                fetch(`/api/Attachment?ticketId=${encodeURIComponent(ticketId)}`),
+                fetch(`/api/AuditLog?entityType=Ticket&entityId=${encodeURIComponent(ticketId)}`)
+            ]);
+            if (aRes.ok) {
+                const json = await aRes.json();
                 setActivityCount(json.count ?? (json.entities?.length || 0));
+            }
+            if (fRes.ok) {
+                const json = await fRes.json();
+                setFilesCount(Array.isArray(json) ? json.length : 0);
+            }
+            if (hRes.ok) {
+                const json = await hRes.json();
+                setHistoryCount(Array.isArray(json) ? json.length : 0);
             }
         } catch { /* ignore */ }
     }, []);
@@ -120,6 +136,8 @@ export function TicketEdit(props: TicketEditProps) {
                 hydrate(blank);
                 setComments([]);
                 setActivityCount(0);
+                setFilesCount(0);
+                setHistoryCount(0);
                 setIsLoading(false);
                 setNotFound(false);
             } else {
@@ -183,6 +201,8 @@ export function TicketEdit(props: TicketEditProps) {
                         props.afterUpdate();
                     } else if (!ticket?.id && saved.id) {
                         navigate(`/tickets/${saved.id}`, { replace: true });
+                    } else if (saved.id) {
+                        loadActivityCount(saved.id);
                     }
                 } else {
                     const err = await res.json().catch(() => null);
@@ -292,7 +312,9 @@ export function TicketEdit(props: TicketEditProps) {
                         tabs={[
                             { id: 'details', label: 'Details' },
                             { id: 'comments', label: 'Comments', count: comments.length },
-                            { id: 'activities', label: 'Activities', count: activityCount }
+                            { id: 'activities', label: 'Activities', count: activityCount },
+                            { id: 'files', label: 'Files', count: filesCount },
+                            { id: 'history', label: 'History', count: historyCount }
                         ]}
                     />
                 )}
@@ -493,7 +515,7 @@ export function TicketEdit(props: TicketEditProps) {
                         >
                             <textarea
                                 rows={3}
-                                placeholder="Write a reply or internal note..."
+                                placeholder="Write a reply or internal note... Tip: mention teammates with @username to notify them in real time."
                                 value={newComment}
                                 onChange={(e) => setNewComment(e.target.value)}
                                 required
@@ -555,6 +577,14 @@ export function TicketEdit(props: TicketEditProps) {
 
                 {activeTab === 'activities' && ticket?.id && (
                     <ActivityTimeline ticketId={ticket.id} contactId={contactId || undefined} onCountChange={setActivityCount} />
+                )}
+
+                {activeTab === 'files' && ticket?.id && (
+                    <AttachmentsPanel ticketId={ticket.id} onCountChange={setFilesCount} />
+                )}
+
+                {activeTab === 'history' && ticket?.id && (
+                    <AuditHistoryPanel entityType="Ticket" entityId={ticket.id} onCountChange={setHistoryCount} />
                 )}
             </div>
         </div>

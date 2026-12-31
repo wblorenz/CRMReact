@@ -8,6 +8,9 @@ import { Lookup } from '../../../components/molecules/Lookup.tsx';
 import { GetQuickMessageContext } from '../../../components/molecules/QuickMessage.tsx';
 import { RecordTabs } from '../../../components/molecules/RecordTabs.tsx';
 import { ActivityTimeline } from '../../../components/molecules/ActivityTimeline.tsx';
+import { AttachmentsPanel } from '../../../components/molecules/AttachmentsPanel.tsx';
+import { AuditHistoryPanel } from '../../../components/molecules/AuditHistoryPanel.tsx';
+import { EmailComposerModal } from '../../../components/molecules/EmailComposerModal.tsx';
 import {
     CONTACT_ROLES,
     formatCurrency,
@@ -22,6 +25,7 @@ interface RelatedDeal {
     title: string;
     stage: string;
     value: number;
+    currency?: string;
     probability: number;
     expectedCloseDate?: string;
 }
@@ -55,6 +59,8 @@ export function ContactEdit(props: ContactEditProps) {
     const [tickets, setTickets] = useState<Ticket[]>([]);
     const [deals, setDeals] = useState<RelatedDeal[]>([]);
     const [activityCount, setActivityCount] = useState<number>(0);
+    const [filesCount, setFilesCount] = useState<number>(0);
+    const [historyCount, setHistoryCount] = useState<number>(0);
 
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [notFound, setNotFound] = useState<boolean>(false);
@@ -76,10 +82,12 @@ export function ContactEdit(props: ContactEditProps) {
 
     const loadRelated = useCallback(async (contactId: string) => {
         try {
-            const [tRes, dRes, aRes] = await Promise.all([
+            const [tRes, dRes, aRes, fRes, hRes] = await Promise.all([
                 fetch(`/api/Ticket?contactId=${encodeURIComponent(contactId)}`),
                 fetch(`/api/Deal?contactId=${encodeURIComponent(contactId)}`),
-                fetch(`/api/Activity?contactId=${encodeURIComponent(contactId)}`)
+                fetch(`/api/Activity?contactId=${encodeURIComponent(contactId)}`),
+                fetch(`/api/Attachment?contactId=${encodeURIComponent(contactId)}`),
+                fetch(`/api/AuditLog?entityType=Contact&entityId=${encodeURIComponent(contactId)}`)
             ]);
             if (tRes.ok) {
                 const json = await tRes.json();
@@ -92,6 +100,14 @@ export function ContactEdit(props: ContactEditProps) {
             if (aRes.ok) {
                 const json = await aRes.json();
                 setActivityCount(json.count ?? (json.entities?.length || 0));
+            }
+            if (fRes.ok) {
+                const json = await fRes.json();
+                setFilesCount(Array.isArray(json) ? json.length : 0);
+            }
+            if (hRes.ok) {
+                const json = await hRes.json();
+                setHistoryCount(Array.isArray(json) ? json.length : 0);
             }
         } catch (err) {
             console.error('Failed to load contact related data', err);
@@ -117,6 +133,8 @@ export function ContactEdit(props: ContactEditProps) {
                 setTickets([]);
                 setDeals([]);
                 setActivityCount(0);
+                setFilesCount(0);
+                setHistoryCount(0);
                 setIsLoading(false);
                 setNotFound(false);
             } else {
@@ -176,6 +194,8 @@ export function ContactEdit(props: ContactEditProps) {
                         props.afterUpdate();
                     } else if (!contact?.id && saved.id) {
                         navigate(`/contacts/${saved.id}`, { replace: true });
+                    } else if (saved.id) {
+                        loadRelated(saved.id);
                     }
                 } else {
                     const err = await res.json().catch(() => null);
@@ -218,14 +238,40 @@ export function ContactEdit(props: ContactEditProps) {
                     </svg>
                     Back to Contacts
                 </button>
-                {!isNew && accountId && account && (
-                    <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() => navigate(`/accounts/${accountId}`)}
-                    >
-                        View Account: {account} →
-                    </button>
+                {!isNew && (
+                    <div className="header-actions-group">
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => {
+                                const popId = crypto.randomUUID();
+                                dispatch({
+                                    id: popId,
+                                    type: 'add',
+                                    title: `Email Template — ${contact.name}`,
+                                    content: (
+                                        <EmailComposerModal
+                                            contactId={contact.id}
+                                            accountId={accountId || undefined}
+                                            onLogged={() => loadRelated(contact.id)}
+                                            onClose={() => dispatch({ id: popId, type: 'remove' })}
+                                        />
+                                    )
+                                });
+                            }}
+                        >
+                            ✉️ Email Template
+                        </button>
+                        {accountId && account && (
+                            <button
+                                type="button"
+                                className="btn-secondary"
+                                onClick={() => navigate(`/accounts/${accountId}`)}
+                            >
+                                View Account: {account} →
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -248,7 +294,9 @@ export function ContactEdit(props: ContactEditProps) {
                             { id: 'details', label: 'Details' },
                             { id: 'tickets', label: 'Tickets', count: tickets.length },
                             { id: 'deals', label: 'Deals', count: deals.length },
-                            { id: 'activities', label: 'Activities', count: activityCount }
+                            { id: 'activities', label: 'Activities', count: activityCount },
+                            { id: 'files', label: 'Files', count: filesCount },
+                            { id: 'history', label: 'History', count: historyCount }
                         ]}
                     />
                 )}
@@ -455,7 +503,7 @@ export function ContactEdit(props: ContactEditProps) {
                                             <tr key={d.id} className="recordList" onClick={() => navigate(`/deals/${d.id}`)}>
                                                 <td style={{ fontWeight: 600 }}>{d.title}</td>
                                                 <td><span className={`status-badge ${getStatusBadgeClass(d.stage)}`}>{d.stage}</span></td>
-                                                <td style={{ fontWeight: 600 }}>{formatCurrency(d.value)}</td>
+                                                <td style={{ fontWeight: 600 }}>{formatCurrency(d.value, d.currency)}</td>
                                                 <td>{formatDate(d.expectedCloseDate)}</td>
                                             </tr>
                                         ))}
@@ -468,6 +516,14 @@ export function ContactEdit(props: ContactEditProps) {
 
                 {activeTab === 'activities' && contact?.id && (
                     <ActivityTimeline contactId={contact.id} accountId={accountId || undefined} onCountChange={setActivityCount} />
+                )}
+
+                {activeTab === 'files' && contact?.id && (
+                    <AttachmentsPanel contactId={contact.id} onCountChange={setFilesCount} />
+                )}
+
+                {activeTab === 'history' && contact?.id && (
+                    <AuditHistoryPanel entityType="Contact" entityId={contact.id} onCountChange={setHistoryCount} />
                 )}
             </div>
         </div>

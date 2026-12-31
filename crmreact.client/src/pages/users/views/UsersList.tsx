@@ -12,7 +12,7 @@ const PAGE_SIZE = 10;
 
 export function UsersList() {
     const navigate = useNavigate();
-    const { auth } = useAuth();
+    const { auth, isAdmin } = useAuth();
     const message = GetQuickMessageContext();
     const confirmDialog = useConfirmDialog();
 
@@ -104,9 +104,27 @@ export function UsersList() {
                 </div>
                 <div className="header-actions-group">
                     <button type="button" className="btn-secondary" onClick={handleExport}>Export CSV</button>
-                    <button type="button" onClick={() => navigate('/users/new')}>+ New User</button>
+                    {isAdmin && (
+                        <button type="button" onClick={() => navigate('/users/new')}>+ New User</button>
+                    )}
                 </div>
             </div>
+
+            {!isAdmin && (
+                <div
+                    style={{
+                        marginBottom: '0.9rem',
+                        padding: '0.65rem 0.9rem',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'var(--bg-surface-subtle)',
+                        border: '1px solid var(--border-subtle)',
+                        fontSize: '0.82rem',
+                        color: 'var(--text-secondary)'
+                    }}
+                >
+                    Read-only Team Directory. Only administrators can create, edit, reset 2FA, or delete user accounts.
+                </div>
+            )}
 
             <form
                 onSubmit={(e) => {
@@ -168,12 +186,12 @@ export function UsersList() {
                                     <th>2FA</th>
                                     <th>Status</th>
                                     <th>Created</th>
-                                    <th style={{ width: '90px', textAlign: 'right' }}>Actions</th>
+                                    {isAdmin && <th style={{ width: '90px', textAlign: 'right' }}>Actions</th>}
                                 </tr>
                             </thead>
                             <tbody>
                                 {users.map((u) => (
-                                    <tr key={u.id} className="recordList" onClick={() => navigate(`/users/${u.id}`)}>
+                                    <tr key={u.id} className="recordList" onClick={() => isAdmin && navigate(`/users/${u.id}`)} style={{ cursor: isAdmin ? 'pointer' : 'default' }}>
                                         <td style={{ fontWeight: 600 }}>
                                             {u.name} {u.name === auth.user && <span className="record-badge">You</span>}
                                         </td>
@@ -190,19 +208,21 @@ export function UsersList() {
                                             </span>
                                         </td>
                                         <td style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{formatDate(u.createdAt)}</td>
-                                        <td style={{ textAlign: 'right' }}>
-                                            <button
-                                                type="button"
-                                                className="action-btn-danger"
-                                                disabled={u.name === auth.user}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleDelete(u);
-                                                }}
-                                            >
-                                                Delete
-                                            </button>
-                                        </td>
+                                        {isAdmin && (
+                                            <td style={{ textAlign: 'right' }}>
+                                                <button
+                                                    type="button"
+                                                    className="action-btn-danger"
+                                                    disabled={u.name === auth.user}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleDelete(u);
+                                                    }}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>
