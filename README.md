@@ -6,6 +6,31 @@ Default credentials: **`admin`** / **`admin`**
 
 ---
 
+## Screenshots
+
+### Desktop Dashboard & Grouped Navigation
+![Desktop Dashboard with 4-Group Left Menu](docs/screenshots/desktop-dashboard.png)
+
+### Mobile Support (Dashboard, Slide-Over Drawer & Sales Pipeline)
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/mobile-dashboard.png" alt="Mobile Dashboard" width="240" /><br />
+      <sub><strong>Mobile Dashboard</strong></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile-drawer.png" alt="Mobile Slide-Over Navigation Drawer" width="240" /><br />
+      <sub><strong>Slide-Over Grouped Menu</strong></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/mobile-deals.png" alt="Mobile Sales Pipeline Kanban" width="240" /><br />
+      <sub><strong>Swipeable Deals Kanban</strong></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Features
 
 - **Actionable Dashboard & Analytics**: Clickable KPI cards (Active Pipeline, Weighted Forecast, Won Revenue, Open Tickets, Overdue Tasks, Accounts, Contacts), 6-month Tickets Trend chart, Pipeline by Stage funnel, Tickets by Priority breakdown, Open Tickets list, one-click Task completion, and Recent Activity feed.
